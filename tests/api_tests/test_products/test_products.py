@@ -1,5 +1,7 @@
 import allure
+from requests import Response
 
+from config.environments import get_standard_user
 from src.api import ProductsClient
 
 
@@ -37,6 +39,14 @@ def _assert_product_contract(product: dict[str, object]) -> None:
     )
 
 
+def _assert_catalog_matches_baseline(response: Response, baseline_total: int) -> None:
+    """Assert that a catalog response matches the anonymous baseline."""
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["success"] is True
+    assert payload["meta"]["total"] == baseline_total
+
+
 @allure.id("PROD-001")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.CRITICAL)
@@ -68,3 +78,73 @@ def test_catalog_returns_full_active_product_list(products_client: ProductsClien
 
         product_ids = [product["id"] for product in data]
         assert len(product_ids) == len(set(product_ids))
+
+
+@allure.id("PROD-002")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title(
+    "The catalog is public — authentication is neither required nor inspected"
+)
+def test_catalog_ignores_authentication_credentials(
+    products_client: ProductsClient,
+    standard_access_token: str,
+    admin_access_token: str,
+):
+    """GET /api/products answers identically whether the caller is anonymous or
+    presents valid or garbage credentials: no Authorization header, a standard
+    user's access token, the admin's access token, a malformed Bearer token, and
+    the standard account's Basic credentials all return the same HTTP 200
+    catalog with the same meta.total. The endpoint never rejects a request over
+    its credentials.
+
+    Trace: FRD 11.2 (Auth Required: No); API doc "Public Endpoints".
+
+    Preconditions: standard-user and admin access tokens are available; the
+    standard account's Basic credentials come from the environment.
+    """
+    standard_user = get_standard_user()
+
+    with allure.step(
+        "Send GET /api/products with no Authorization header and record "
+        "meta.total as the baseline"
+    ):
+        response = products_client.get_all()
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["success"] is True
+        data = payload["data"]
+        assert isinstance(data, list) and data
+        assert len(data) == payload["meta"]["total"]
+        baseline_total = payload["meta"]["total"]
+
+    with allure.step(
+        "Send GET /api/products with Authorization: Bearer <standard user access token>"
+    ):
+        response = products_client.get_all(
+            headers={"Authorization": f"Bearer {standard_access_token}"}
+        )
+        _assert_catalog_matches_baseline(response, baseline_total)
+
+    with allure.step(
+        "Send GET /api/products with Authorization: Bearer <admin access token>"
+    ):
+        response = products_client.get_all(
+            headers={"Authorization": f"Bearer {admin_access_token}"}
+        )
+        _assert_catalog_matches_baseline(response, baseline_total)
+
+    with allure.step("Send GET /api/products with Authorization: Bearer not.a.jwt"):
+        response = products_client.get_all(
+            headers={"Authorization": "Bearer not.a.jwt"}
+        )
+        _assert_catalog_matches_baseline(response, baseline_total)
+
+    with allure.step(
+        "Send GET /api/products with Authorization: Basic "
+        "<standard account credentials>"
+    ):
+        response = products_client.get_all(
+            auth=(standard_user.username, standard_user.password)
+        )
+        _assert_catalog_matches_baseline(response, baseline_total)

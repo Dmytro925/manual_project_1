@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from config.environments import get_standard_user
+from config.environments import get_admin_user, get_standard_user
 from src.api import ApiClient, AuthClient, ProductsClient, UserClient
 
 # Fixture-local values for throwaway signups, not environment credentials.
@@ -69,3 +69,25 @@ def standard_user_login_api(auth_client: AuthClient) -> UserClient:
         username=user.username,
         password=user.password,
     )
+
+
+@pytest.fixture
+def standard_access_token(standard_user_login_api: UserClient) -> str:
+    """Return the standard user's access token."""
+    return standard_user_login_api.user_session.access_token
+
+
+@pytest.fixture
+def admin_user_login_api(auth_client: AuthClient) -> UserClient:
+    """Authenticate as the admin."""
+    user = get_admin_user()
+    return auth_client.login(
+        username=user.username,
+        password=user.password,
+    )
+
+
+@pytest.fixture
+def admin_access_token(admin_user_login_api: UserClient) -> str:
+    """Return the admin's access token."""
+    return admin_user_login_api.user_session.access_token
