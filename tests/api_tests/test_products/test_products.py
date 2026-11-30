@@ -199,3 +199,31 @@ def test_catalog_ignores_query_parameters(products_client: ProductsClient):
         _assert_catalog_matches_baseline(response, baseline_total)
         data = response.json()["data"]
         assert [product["id"] for product in data] == baseline_ids
+
+
+@allure.id("PROD-004")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title("Inactive products are excluded from the public catalog")
+def test_catalog_excludes_inactive_products(
+    products_client: ProductsClient,
+    disposable_inactive_product: int,
+):
+    """The catalog endpoint lists only active products: a product that exists in
+    the store but is deactivated by an admin does not appear in GET /api/products.
+    The admin calls that prepare and remove that fixture are covered by their own
+    endpoint cases; here they are only the setup for this public read.
+
+    Trace: FRD 11.2 (list all active products), FR-ADM-012, FR-ADM-016.
+
+    Preconditions: a disposable inactive product exists; the admin access token
+    comes from the environment.
+    """
+    with allure.step("Send GET /api/products with no Authorization header"):
+        response = products_client.get_all()
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["success"] is True
+
+        product_ids = [product["id"] for product in payload["data"]]
+        assert disposable_inactive_product not in product_ids

@@ -91,3 +91,29 @@ def admin_user_login_api(auth_client: AuthClient) -> UserClient:
 def admin_access_token(admin_user_login_api: UserClient) -> str:
     """Return the admin's access token."""
     return admin_user_login_api.user_session.access_token
+
+
+@pytest.fixture
+def admin_products_client(admin_user_login_api: UserClient) -> ProductsClient:
+    """Provide a products client authenticated as the admin."""
+    return ProductsClient(
+        base_url=admin_user_login_api.base_url,
+        session=admin_user_login_api.session,
+        access_token=admin_user_login_api.user_session.access_token,
+    )
+
+
+@pytest.fixture
+def disposable_inactive_product(
+    admin_products_client: ProductsClient,
+) -> Generator[int]:
+    """Create a deactivated throwaway product and remove it after the test."""
+    created = admin_products_client.create_product(
+        name=f"PROD-004 fixture {uuid.uuid4().hex}", price=19.99, stock=1
+    )
+    product_id = created.json()["data"]["id"]
+    try:
+        admin_products_client.update_product(product_id, isActive=False)
+        yield product_id
+    finally:
+        admin_products_client.bulk_delete_products([product_id])
