@@ -148,3 +148,54 @@ def test_catalog_ignores_authentication_credentials(
             auth=(standard_user.username, standard_user.password)
         )
         _assert_catalog_matches_baseline(response, baseline_total)
+
+
+@allure.id("PROD-003")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title("The public catalog ignores query parameters and is not paginated")
+def test_catalog_ignores_query_parameters(products_client: ProductsClient):
+    """GET /api/products returns the whole active catalog regardless of the
+    query string: pagination and filter/sort parameters (page, limit, name,
+    sortBy, direction) and completely unknown parameters are accepted but have
+    no effect — the same products in the same order come back every time. The
+    public catalog endpoint exposes no filtering or paging contract (those
+    belong to the admin product list).
+
+    Trace: API doc "Get All Products" (no query parameters documented).
+
+    Preconditions: none (public endpoint, no authentication required).
+    """
+    with allure.step(
+        "Send GET /api/products with no query parameters and record the ordered "
+        "list of product ids and meta.total as the baseline"
+    ):
+        response = products_client.get_all()
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["success"] is True
+        data = payload["data"]
+        assert isinstance(data, list) and data
+        baseline_total = payload["meta"]["total"]
+        assert len(data) == baseline_total
+        baseline_ids = [product["id"] for product in data]
+
+    with allure.step("Send GET /api/products?page=99&limit=1"):
+        response = products_client.get_all(params={"page": 99, "limit": 1})
+        _assert_catalog_matches_baseline(response, baseline_total)
+        data = response.json()["data"]
+        assert [product["id"] for product in data] == baseline_ids
+
+    with allure.step("Send GET /api/products?name=Wireless&sortBy=price&direction=asc"):
+        response = products_client.get_all(
+            params={"name": "Wireless", "sortBy": "price", "direction": "asc"}
+        )
+        _assert_catalog_matches_baseline(response, baseline_total)
+        data = response.json()["data"]
+        assert [product["id"] for product in data] == baseline_ids
+
+    with allure.step("Send GET /api/products?foo=bar&baz=42"):
+        response = products_client.get_all(params={"foo": "bar", "baz": 42})
+        _assert_catalog_matches_baseline(response, baseline_total)
+        data = response.json()["data"]
+        assert [product["id"] for product in data] == baseline_ids
