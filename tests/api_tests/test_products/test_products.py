@@ -47,6 +47,13 @@ def _assert_catalog_matches_baseline(response: Response, baseline_total: int) ->
     assert payload["meta"]["total"] == baseline_total
 
 
+def _assert_route_not_found(response: Response) -> None:
+    """Assert that an unmatched route returns the router's plain-text 404."""
+    assert response.status_code == 404
+    assert response.headers["Content-Type"].startswith("text/plain")
+    assert response.text == "404 Not Found"
+
+
 @allure.id("PROD-001")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.CRITICAL)
@@ -227,3 +234,49 @@ def test_catalog_excludes_inactive_products(
 
         product_ids = [product["id"] for product in payload["data"]]
         assert disposable_inactive_product not in product_ids
+
+
+# The PROD-005 manual case still expects the JSON NOT_FOUND envelope for the
+# unmatched routes below; update the case to the plain-text 404 verified here.
+@allure.id("PROD-005")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title("Requests that do not match GET /api/products never return the catalog")
+def test_requests_which_never_return_the_catalog(
+    products_client: ProductsClient,
+):
+    """Only the exact GET /api/products request serves the catalog. The same
+    path with a trailing slash, and the path with PUT or DELETE, are answered by
+    the router with HTTP 404 and a plain-text 404 Not Found body — not the JSON
+    error envelope documented for resource lookups — and never return a data
+    array. (POST /api/products is the separate admin product-create route:
+    unauthenticated it answers 401 with error.code = "UNAUTHORIZED" and
+    error.message = "Missing authentication", so it is listed only for contrast,
+    not asserted as a 404.)
+
+    Trace: API doc HTTP status table (404 Not Found); FR-ERR-004.
+
+    Preconditions: None.
+    """
+    with allure.step("Send GET /api/products/ (trailing slash)"):
+        _assert_route_not_found(products_client.get("/api/products/"))
+
+    with allure.step("Send PUT /api/products"):
+        _assert_route_not_found(products_client.put("/api/products"))
+
+    with allure.step("Send DELETE /api/products"):
+        _assert_route_not_found(products_client.delete("/api/products"))
+
+    with allure.step(
+        "(corroboration) Send POST /api/products with no body and no "
+        "Authorization header"
+    ):
+        response = products_client.post("/api/products")
+        assert response.status_code == 401
+        assert response.json() == {
+            "success": False,
+            "error": {
+                "code": "UNAUTHORIZED",
+                "message": "Missing authentication",
+            },
+        }
