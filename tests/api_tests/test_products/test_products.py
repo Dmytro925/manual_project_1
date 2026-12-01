@@ -39,18 +39,47 @@ def _assert_product_contract(product: dict[str, object]) -> None:
     )
 
 
+def _request_label(response: Response) -> str:
+    """Name the request for assertion failure messages."""
+    return f"{response.request.method} {response.url}"
+
+
+def _assert_status(response: Response, expected: int) -> None:
+    """Assert the response status, naming the request on failure."""
+    assert response.status_code == expected, (
+        f"{_request_label(response)} returned {response.status_code}, "
+        f"expected {expected}"
+    )
+
+
+def _assert_json_content_type(response: Response) -> None:
+    """Assert that the response is served as JSON."""
+    content_type = response.headers["Content-Type"]
+    assert content_type.startswith("application/json"), (
+        f"{_request_label(response)} returned Content-Type {content_type!r}"
+    )
+
+
 def _assert_catalog_matches_baseline(response: Response, baseline_total: int) -> None:
     """Assert that a catalog response matches the anonymous baseline."""
-    assert response.status_code == 200
+    _assert_status(response, 200)
     payload = response.json()
-    assert payload["success"] is True
-    assert payload["meta"]["total"] == baseline_total
+    assert payload["success"] is True, (
+        f"{_request_label(response)} returned success = {payload['success']!r}"
+    )
+    assert payload["meta"]["total"] == baseline_total, (
+        f"{_request_label(response)} returned meta.total = "
+        f"{payload['meta']['total']}, baseline {baseline_total}"
+    )
 
 
 def _assert_route_not_found(response: Response) -> None:
     """Assert that an unmatched route returns the router's plain-text 404."""
-    assert response.status_code == 404
-    assert response.headers["Content-Type"].startswith("text/plain")
+    _assert_status(response, 404)
+    content_type = response.headers["Content-Type"]
+    assert content_type.startswith("text/plain"), (
+        f"{_request_label(response)} returned Content-Type {content_type!r}"
+    )
     assert response.text == "404 Not Found"
 
 
@@ -71,20 +100,30 @@ def test_catalog_returns_full_active_product_list(products_client: ProductsClien
     """
     with allure.step("Send GET /api/products with no Authorization header"):
         response = products_client.get_all()
-        assert response.status_code == 200
-        assert response.headers["Content-Type"].startswith("application/json")
+        _assert_status(response, 200)
+        _assert_json_content_type(response)
         payload = response.json()
-        assert payload["success"] is True
+        assert payload["success"] is True, (
+            f"{_request_label(response)} returned success = {payload['success']!r}"
+        )
 
         data = payload["data"]
-        assert isinstance(data, list) and data
-        assert len(data) == payload["meta"]["total"]
+        assert isinstance(data, list) and data, (
+            f"{_request_label(response)} returned an empty or non-list data field"
+        )
+        assert len(data) == payload["meta"]["total"], (
+            f"{_request_label(response)} returned {len(data)} products, "
+            f"meta.total = {payload['meta']['total']}"
+        )
 
         for product in data:
             _assert_product_contract(product)
 
         product_ids = [product["id"] for product in data]
-        assert len(product_ids) == len(set(product_ids))
+        duplicates = sorted({pid for pid in product_ids if product_ids.count(pid) > 1})
+        assert len(product_ids) == len(set(product_ids)), (
+            f"{_request_label(response)} returned duplicate product ids: {duplicates}"
+        )
 
 
 @allure.id("PROD-002")
@@ -117,12 +156,19 @@ def test_catalog_ignores_authentication_credentials(
         "meta.total as the baseline"
     ):
         response = products_client.get_all()
-        assert response.status_code == 200
+        _assert_status(response, 200)
         payload = response.json()
-        assert payload["success"] is True
+        assert payload["success"] is True, (
+            f"{_request_label(response)} returned success = {payload['success']!r}"
+        )
         data = payload["data"]
-        assert isinstance(data, list) and data
-        assert len(data) == payload["meta"]["total"]
+        assert isinstance(data, list) and data, (
+            f"{_request_label(response)} returned an empty or non-list data field"
+        )
+        assert len(data) == payload["meta"]["total"], (
+            f"{_request_label(response)} returned {len(data)} products, "
+            f"meta.total = {payload['meta']['total']}"
+        )
         baseline_total = payload["meta"]["total"]
 
     with allure.step(
@@ -178,20 +224,31 @@ def test_catalog_ignores_query_parameters(products_client: ProductsClient):
         "list of product ids and meta.total as the baseline"
     ):
         response = products_client.get_all()
-        assert response.status_code == 200
+        _assert_status(response, 200)
         payload = response.json()
-        assert payload["success"] is True
+        assert payload["success"] is True, (
+            f"{_request_label(response)} returned success = {payload['success']!r}"
+        )
         data = payload["data"]
-        assert isinstance(data, list) and data
+        assert isinstance(data, list) and data, (
+            f"{_request_label(response)} returned an empty or non-list data field"
+        )
         baseline_total = payload["meta"]["total"]
-        assert len(data) == baseline_total
+        assert len(data) == baseline_total, (
+            f"{_request_label(response)} returned {len(data)} products, "
+            f"meta.total = {baseline_total}"
+        )
         baseline_ids = [product["id"] for product in data]
 
     with allure.step("Send GET /api/products?page=99&limit=1"):
         response = products_client.get_all(params={"page": 99, "limit": 1})
         _assert_catalog_matches_baseline(response, baseline_total)
         data = response.json()["data"]
-        assert [product["id"] for product in data] == baseline_ids
+        product_ids = [product["id"] for product in data]
+        assert product_ids == baseline_ids, (
+            f"{_request_label(response)} returned product ids {product_ids}, "
+            f"baseline {baseline_ids}"
+        )
 
     with allure.step("Send GET /api/products?name=Wireless&sortBy=price&direction=asc"):
         response = products_client.get_all(
@@ -199,13 +256,21 @@ def test_catalog_ignores_query_parameters(products_client: ProductsClient):
         )
         _assert_catalog_matches_baseline(response, baseline_total)
         data = response.json()["data"]
-        assert [product["id"] for product in data] == baseline_ids
+        product_ids = [product["id"] for product in data]
+        assert product_ids == baseline_ids, (
+            f"{_request_label(response)} returned product ids {product_ids}, "
+            f"baseline {baseline_ids}"
+        )
 
     with allure.step("Send GET /api/products?foo=bar&baz=42"):
         response = products_client.get_all(params={"foo": "bar", "baz": 42})
         _assert_catalog_matches_baseline(response, baseline_total)
         data = response.json()["data"]
-        assert [product["id"] for product in data] == baseline_ids
+        product_ids = [product["id"] for product in data]
+        assert product_ids == baseline_ids, (
+            f"{_request_label(response)} returned product ids {product_ids}, "
+            f"baseline {baseline_ids}"
+        )
 
 
 @allure.id("PROD-004")
@@ -228,12 +293,17 @@ def test_catalog_excludes_inactive_products(
     """
     with allure.step("Send GET /api/products with no Authorization header"):
         response = products_client.get_all()
-        assert response.status_code == 200
+        _assert_status(response, 200)
         payload = response.json()
-        assert payload["success"] is True
+        assert payload["success"] is True, (
+            f"{_request_label(response)} returned success = {payload['success']!r}"
+        )
 
         product_ids = [product["id"] for product in payload["data"]]
-        assert disposable_inactive_product not in product_ids
+        assert disposable_inactive_product not in product_ids, (
+            f"{_request_label(response)} returned the inactive fixture product "
+            f"{disposable_inactive_product}"
+        )
 
 
 # The PROD-005 manual case still expects the JSON NOT_FOUND envelope for the
@@ -272,7 +342,7 @@ def test_requests_which_never_return_the_catalog(
         "Authorization header"
     ):
         response = products_client.post("/api/products")
-        assert response.status_code == 401
+        _assert_status(response, 401)
         assert response.json() == {
             "success": False,
             "error": {
