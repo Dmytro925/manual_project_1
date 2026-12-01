@@ -284,8 +284,6 @@ def test_catalog_excludes_inactive_products(
         )
 
 
-# The PROD-005 manual case still expects the JSON NOT_FOUND envelope for the
-# unmatched routes below; update the case to the plain-text 404 verified here.
 @allure.id("PROD-005")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
