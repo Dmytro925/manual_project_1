@@ -1,3 +1,5 @@
+from typing import Any
+
 import allure
 from requests import Response
 
@@ -52,12 +54,26 @@ def _assert_status(response: Response, expected: int) -> None:
     )
 
 
-def _assert_json_content_type(response: Response) -> None:
-    """Assert that the response is served as JSON."""
+def _assert_full_catalog(response: Response) -> dict[str, Any]:
+    """Assert the full-catalog success envelope and return the payload."""
+    _assert_status(response, 200)
     content_type = response.headers["Content-Type"]
     assert content_type.startswith("application/json"), (
         f"{_request_label(response)} returned Content-Type {content_type!r}"
     )
+    payload = response.json()
+    assert payload["success"] is True, (
+        f"{_request_label(response)} returned success = {payload['success']!r}"
+    )
+    data = payload["data"]
+    assert isinstance(data, list) and data, (
+        f"{_request_label(response)} returned an empty or non-list data field"
+    )
+    assert len(data) == payload["meta"]["total"], (
+        f"{_request_label(response)} returned {len(data)} products, "
+        f"meta.total = {payload['meta']['total']}"
+    )
+    return payload
 
 
 def _assert_catalog_matches_baseline(response: Response, baseline_total: int) -> None:
@@ -100,26 +116,12 @@ def test_catalog_returns_full_active_product_list(products_client: ProductsClien
     """
     with allure.step("Send GET /api/products with no Authorization header"):
         response = products_client.get_all()
-        _assert_status(response, 200)
-        _assert_json_content_type(response)
-        payload = response.json()
-        assert payload["success"] is True, (
-            f"{_request_label(response)} returned success = {payload['success']!r}"
-        )
+        payload = _assert_full_catalog(response)
 
-        data = payload["data"]
-        assert isinstance(data, list) and data, (
-            f"{_request_label(response)} returned an empty or non-list data field"
-        )
-        assert len(data) == payload["meta"]["total"], (
-            f"{_request_label(response)} returned {len(data)} products, "
-            f"meta.total = {payload['meta']['total']}"
-        )
-
-        for product in data:
+        for product in payload["data"]:
             _assert_product_contract(product)
 
-        product_ids = [product["id"] for product in data]
+        product_ids = [product["id"] for product in payload["data"]]
         duplicates = sorted({pid for pid in product_ids if product_ids.count(pid) > 1})
         assert len(product_ids) == len(set(product_ids)), (
             f"{_request_label(response)} returned duplicate product ids: {duplicates}"
@@ -156,19 +158,7 @@ def test_catalog_ignores_authentication_credentials(
         "meta.total as the baseline"
     ):
         response = products_client.get_all()
-        _assert_status(response, 200)
-        payload = response.json()
-        assert payload["success"] is True, (
-            f"{_request_label(response)} returned success = {payload['success']!r}"
-        )
-        data = payload["data"]
-        assert isinstance(data, list) and data, (
-            f"{_request_label(response)} returned an empty or non-list data field"
-        )
-        assert len(data) == payload["meta"]["total"], (
-            f"{_request_label(response)} returned {len(data)} products, "
-            f"meta.total = {payload['meta']['total']}"
-        )
+        payload = _assert_full_catalog(response)
         baseline_total = payload["meta"]["total"]
 
     with allure.step(
@@ -224,21 +214,9 @@ def test_catalog_ignores_query_parameters(products_client: ProductsClient):
         "list of product ids and meta.total as the baseline"
     ):
         response = products_client.get_all()
-        _assert_status(response, 200)
-        payload = response.json()
-        assert payload["success"] is True, (
-            f"{_request_label(response)} returned success = {payload['success']!r}"
-        )
-        data = payload["data"]
-        assert isinstance(data, list) and data, (
-            f"{_request_label(response)} returned an empty or non-list data field"
-        )
+        payload = _assert_full_catalog(response)
         baseline_total = payload["meta"]["total"]
-        assert len(data) == baseline_total, (
-            f"{_request_label(response)} returned {len(data)} products, "
-            f"meta.total = {baseline_total}"
-        )
-        baseline_ids = [product["id"] for product in data]
+        baseline_ids = [product["id"] for product in payload["data"]]
 
     with allure.step("Send GET /api/products?page=99&limit=1"):
         response = products_client.get_all(params={"page": 99, "limit": 1})
@@ -350,3 +328,41 @@ def test_requests_which_never_return_the_catalog(
                 "message": "Missing authentication",
             },
         }
+
+
+@allure.id("PROD-006")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title("The catalog is returned in a stable name order")
+def test_catalog_returns_products_in_stable_name_order(
+    products_client: ProductsClient,
+):
+    """Consecutive GET /api/products calls return the products in the same order,
+    and that order is ascending by product name using a case-sensitive comparison
+    (uppercase initials sort before lowercase). The specific products are not
+    asserted because the catalog changes over time.
+
+    Trace: FR-PROD-003 (products sorted alphabetically by name).
+
+    Preconditions: none (public endpoint, no authentication required).
+    """
+    with allure.step(
+        "Send GET /api/products and record the ordered list of name values as R1"
+    ):
+        response = products_client.get_all()
+        baseline_names = [
+            product["name"] for product in _assert_full_catalog(response)["data"]
+        ]
+        assert baseline_names == sorted(baseline_names), (
+            f"{_request_label(response)} returned product names out of ascending order"
+        )
+
+    with allure.step(
+        "Send GET /api/products again and record the ordered list of name values as R2"
+    ):
+        response = products_client.get_all()
+        names = [product["name"] for product in _assert_full_catalog(response)["data"]]
+        assert names == baseline_names, (
+            f"{_request_label(response)} returned a different product order "
+            f"than the previous call"
+        )
