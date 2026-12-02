@@ -136,8 +136,8 @@ def test_catalog_returns_full_active_product_list(products_client: ProductsClien
 )
 def test_catalog_ignores_authentication_credentials(
     products_client: ProductsClient,
-    standard_access_token: str,
-    admin_access_token: str,
+    standard_user_products_client: ProductsClient,
+    admin_products_client: ProductsClient,
 ):
     """GET /api/products answers identically whether the caller is anonymous or
     presents valid or garbage credentials: no Authorization header, a standard
@@ -148,7 +148,7 @@ def test_catalog_ignores_authentication_credentials(
 
     Trace: FRD 11.2 (Auth Required: No); API doc "Public Endpoints".
 
-    Preconditions: standard-user and admin access tokens are available; the
+    Preconditions: standard-user and admin clients are authenticated; the
     standard account's Basic credentials come from the environment.
     """
     standard_user = get_standard_user()
@@ -164,17 +164,13 @@ def test_catalog_ignores_authentication_credentials(
     with allure.step(
         "Send GET /api/products with Authorization: Bearer <standard user access token>"
     ):
-        response = products_client.get_all(
-            headers={"Authorization": f"Bearer {standard_access_token}"}
-        )
+        response = standard_user_products_client.get_all()
         _assert_catalog_matches_baseline(response, baseline_total)
 
     with allure.step(
         "Send GET /api/products with Authorization: Bearer <admin access token>"
     ):
-        response = products_client.get_all(
-            headers={"Authorization": f"Bearer {admin_access_token}"}
-        )
+        response = admin_products_client.get_all()
         _assert_catalog_matches_baseline(response, baseline_total)
 
     with allure.step("Send GET /api/products with Authorization: Bearer not.a.jwt"):

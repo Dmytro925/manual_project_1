@@ -18,29 +18,50 @@ class ProductsClient(ApiClient):
 
     def create_product(
         self,
-        *,
         name: str,
         price: float,
         stock: int,
-    ) -> Response:
-        """Create an active product as an administrator."""
-        return self.post(
+        is_active: bool,
+    ) -> dict[str, Any]:
+        """Create a product as an administrator and return the parsed payload."""
+        response = self.post(
             "/api/products",
             json={
                 "name": name,
                 "price": price,
                 "stock": stock,
-                "isActive": True,
+                "isActive": is_active,
             },
         )
+        response.raise_for_status()
+        return response.json()
 
-    def update_product(self, product_id: int, **fields: Any) -> Response:  # noqa: ANN401
-        """Update a product as an administrator."""
-        return self.patch(f"/api/products/{product_id}", json=fields)
+    def update_product(
+        self,
+        product_id: int,
+        name: str,
+        price: float,
+        stock: int,
+        is_active: bool,
+    ) -> dict[str, Any]:
+        """Update a product as an administrator and return the parsed payload."""
+        response = self.patch(
+            f"/api/products/{product_id}",
+            json={
+                "name": name,
+                "price": price,
+                "stock": stock,
+                "isActive": is_active,
+            },
+        )
+        response.raise_for_status()
+        return response.json()
 
-    def bulk_delete_products(self, product_ids: list[int]) -> Response:
-        """Permanently delete products as an administrator."""
-        return self.post(
+    def bulk_delete_products(self, product_ids: list[int]) -> dict[str, Any]:
+        """Permanently delete products as an administrator and return the payload."""
+        response = self.post(
             "/api/admin/products/bulk-delete",
             json={"ids": product_ids},
         )
+        response.raise_for_status()
+        return response.json()
