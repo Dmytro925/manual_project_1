@@ -4,7 +4,7 @@ import allure
 from requests import Response
 
 from config.environments import get_standard_user
-from src.api import ProductsClient
+from src.api import ProductsClient, UserClient
 
 
 def _assert_product_contract(product: dict[str, object]) -> None:
@@ -115,7 +115,7 @@ def test_catalog_returns_full_active_product_list(products_client: ProductsClien
     Preconditions: none (public endpoint, no authentication required).
     """
     with allure.step("Send GET /api/products with no Authorization header"):
-        response = products_client.get_all()
+        response = products_client.get("/api/products")
         payload = _assert_full_catalog(response)
 
         for product in payload["data"]:
@@ -136,8 +136,8 @@ def test_catalog_returns_full_active_product_list(products_client: ProductsClien
 )
 def test_catalog_ignores_authentication_credentials(
     products_client: ProductsClient,
-    standard_user_products_client: ProductsClient,
-    admin_products_client: ProductsClient,
+    standard_user_client: UserClient,
+    admin_user_client: UserClient,
 ):
     """GET /api/products answers identically whether the caller is anonymous or
     presents valid or garbage credentials: no Authorization header, a standard
@@ -157,25 +157,37 @@ def test_catalog_ignores_authentication_credentials(
         "Send GET /api/products with no Authorization header and record "
         "meta.total as the baseline"
     ):
-        response = products_client.get_all()
+        response = products_client.get("/api/products")
         payload = _assert_full_catalog(response)
         baseline_total = payload["meta"]["total"]
 
     with allure.step(
         "Send GET /api/products with Authorization: Bearer <standard user access token>"
     ):
-        response = standard_user_products_client.get_all()
+        response = products_client.get(
+            "/api/products",
+            headers={
+                "Authorization": (
+                    f"Bearer {standard_user_client.user_session.access_token}"
+                )
+            },
+        )
         _assert_catalog_matches_baseline(response, baseline_total)
 
     with allure.step(
         "Send GET /api/products with Authorization: Bearer <admin access token>"
     ):
-        response = admin_products_client.get_all()
+        response = products_client.get(
+            "/api/products",
+            headers={
+                "Authorization": f"Bearer {admin_user_client.user_session.access_token}"
+            },
+        )
         _assert_catalog_matches_baseline(response, baseline_total)
 
     with allure.step("Send GET /api/products with Authorization: Bearer not.a.jwt"):
-        response = products_client.get_all(
-            headers={"Authorization": "Bearer not.a.jwt"}
+        response = products_client.get(
+            "/api/products", headers={"Authorization": "Bearer not.a.jwt"}
         )
         _assert_catalog_matches_baseline(response, baseline_total)
 
@@ -183,8 +195,8 @@ def test_catalog_ignores_authentication_credentials(
         "Send GET /api/products with Authorization: Basic "
         "<standard account credentials>"
     ):
-        response = products_client.get_all(
-            auth=(standard_user.username, standard_user.password)
+        response = products_client.get(
+            "/api/products", auth=(standard_user.username, standard_user.password)
         )
         _assert_catalog_matches_baseline(response, baseline_total)
 
@@ -209,13 +221,13 @@ def test_catalog_ignores_query_parameters(products_client: ProductsClient):
         "Send GET /api/products with no query parameters and record the ordered "
         "list of product ids and meta.total as the baseline"
     ):
-        response = products_client.get_all()
+        response = products_client.get("/api/products")
         payload = _assert_full_catalog(response)
         baseline_total = payload["meta"]["total"]
         baseline_ids = [product["id"] for product in payload["data"]]
 
     with allure.step("Send GET /api/products?page=99&limit=1"):
-        response = products_client.get_all(params={"page": 99, "limit": 1})
+        response = products_client.get("/api/products", params={"page": 99, "limit": 1})
         _assert_catalog_matches_baseline(response, baseline_total)
         data = response.json()["data"]
         product_ids = [product["id"] for product in data]
@@ -225,8 +237,9 @@ def test_catalog_ignores_query_parameters(products_client: ProductsClient):
         )
 
     with allure.step("Send GET /api/products?name=Wireless&sortBy=price&direction=asc"):
-        response = products_client.get_all(
-            params={"name": "Wireless", "sortBy": "price", "direction": "asc"}
+        response = products_client.get(
+            "/api/products",
+            params={"name": "Wireless", "sortBy": "price", "direction": "asc"},
         )
         _assert_catalog_matches_baseline(response, baseline_total)
         data = response.json()["data"]
@@ -237,7 +250,9 @@ def test_catalog_ignores_query_parameters(products_client: ProductsClient):
         )
 
     with allure.step("Send GET /api/products?foo=bar&baz=42"):
-        response = products_client.get_all(params={"foo": "bar", "baz": 42})
+        response = products_client.get(
+            "/api/products", params={"foo": "bar", "baz": 42}
+        )
         _assert_catalog_matches_baseline(response, baseline_total)
         data = response.json()["data"]
         product_ids = [product["id"] for product in data]
@@ -266,7 +281,7 @@ def test_catalog_excludes_inactive_products(
     comes from the environment.
     """
     with allure.step("Send GET /api/products with no Authorization header"):
-        response = products_client.get_all()
+        response = products_client.get("/api/products")
         _assert_status(response, 200)
         payload = response.json()
         assert payload["success"] is True, (
@@ -343,7 +358,7 @@ def test_catalog_returns_products_in_stable_name_order(
     with allure.step(
         "Send GET /api/products and record the ordered list of name values as R1"
     ):
-        response = products_client.get_all()
+        response = products_client.get("/api/products")
         baseline_names = [
             product["name"] for product in _assert_full_catalog(response)["data"]
         ]
@@ -354,7 +369,7 @@ def test_catalog_returns_products_in_stable_name_order(
     with allure.step(
         "Send GET /api/products again and record the ordered list of name values as R2"
     ):
-        response = products_client.get_all()
+        response = products_client.get("/api/products")
         names = [product["name"] for product in _assert_full_catalog(response)["data"]]
         assert names == baseline_names, (
             f"{_request_label(response)} returned a different product order "
