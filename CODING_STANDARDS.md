@@ -43,6 +43,7 @@ Importing a package's own facade from its implementation modules can introduce c
 ## API clients and fixtures
 
 - Put reusable HTTP behavior in `ApiClient` and endpoint-specific behavior in the appropriate client. API tests use requests-based clients independently of browser fixtures.
+- Functional tests send raw HTTP verbs with explicit paths and assert against the returned `Response`: status first, then headers, then body. Client business methods such as `create_product`, `bulk_delete_products`, and `login` sit one level above: they are consumed by fixtures and future end-to-end tests, take explicit typed parameters that map to request fields, call `raise_for_status()`, and return the parsed JSON payload. A helper neither swallows a failed request nor invents field values the caller should choose.
 - API responses are already logged through the base client's response hook. Use that logging rather than adding per-test prints or duplicate response dumps.
 - The fixture that creates an HTTP session owns its cleanup: yield the client and close it during teardown. A `UserClient` returned by `AuthClient.login()` shares the authentication client's session, so its dependent fixture should not close that session again.
 - Fixtures prepare reusable starting states, such as an authenticated catalog or a cart containing a product. Keep scenario-specific actions, such as logout, and their assertions visible in the test. Reuse fixture dependencies instead of repeating setup sequences.
@@ -50,7 +51,7 @@ Importing a package's own facade from its implementation modules can introduce c
 
 ## Test layout and reporting
 
-- Use one file per UI page or API module, directly under the corresponding suite: `test_login_page.py`, `test_auth.py`, `test_products.py`. Names are lowercase snake_case; requirement IDs and numeric ordering prefixes belong outside filenames.
+- Use one file per UI page or API endpoint, grouped by API module in a package when the module spans several endpoints: `tests/api_tests/test_products/test_products.py`. A module with a single file stays flat, such as `tests/api_tests/test_auth.py`. Names are lowercase snake_case; requirement IDs and numeric ordering prefixes belong outside filenames.
 - Write plain test functions named for the subject and expected behavior: `test_<subject>_<expected_behavior>`. Use Allure's hierarchy instead of test classes to group scenarios.
 - New automated tests are implemented from TTGO manual test cases and mirror them: `allure.id` holds the case ID (e.g. `LOGIN-001`), `@allure.feature` the case's module (e.g. `Auth`), `@allure.title` the case title verbatim, and the docstring the case description. `allure.severity` is optional automator metadata, not mirrored from the case. Preserve this metadata when moving tests. `epic` and `story` are no longer added to new tests.
 - Requirement IDs use the existing hyphenated format, such as `FR-AUTH-004`, and are referenced in TTGO manual case descriptions; automated tests inherit them through the mirrored description. Match the issue/spec's mapping rather than inventing IDs or using GitHub issue numbers, and do not use requirement IDs as `allure.id`. Existing tests keep their current metadata; migrate them to TTGO case IDs once the cases are imported into TTGO.

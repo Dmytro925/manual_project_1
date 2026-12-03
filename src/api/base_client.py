@@ -1,5 +1,5 @@
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any, Self
 
 import requests
 from requests import Response
@@ -8,6 +8,9 @@ from requests.sessions import Session
 from config.environments import get_api_base_url
 
 from .sanitizer import sanitize_response_body
+
+if TYPE_CHECKING:
+    from .user_client import UserClient
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +43,11 @@ class ApiClient:
 
         if _log_response not in self.session.hooks["response"]:
             self.session.hooks["response"].append(_log_response)
+
+    @classmethod
+    def for_user(cls, user_client: UserClient) -> Self:
+        """Return a client of this type reusing the user client's base URL and session."""
+        return cls(base_url=user_client.base_url, session=user_client.session)
 
     def request(
         self,
