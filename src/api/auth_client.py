@@ -1,4 +1,4 @@
-from src.api.base_client import ApiClient
+from src.api.base_client import BaseClient
 from src.api.user_client import UserClient, UserSession
 
 
@@ -6,7 +6,7 @@ class AuthError(Exception):
     """Raised when authentication fails."""
 
 
-class AuthClient(ApiClient):
+class AuthClient(BaseClient):
     """Client for authentication API endpoints."""
 
     def login(self, username: str, password: str) -> UserClient:
