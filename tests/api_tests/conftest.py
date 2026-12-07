@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import pytest
 
 from config.environments import get_admin_user, get_standard_user
-from src.api import ApiClient, AuthClient, ProductsClient, UserClient
+from src.api import AuthClient, BaseClient, ProductsClient, UserClient
 
 # Fixture-local values for throwaway signups, not environment credentials.
 DISPOSABLE_ACCOUNT_PASSWORD = "NewUser1!"
@@ -22,17 +22,9 @@ class DisposableAccount:
 
 
 @pytest.fixture()
-def api_client() -> Generator[ApiClient]:
-    """Provide an API client."""
-    client = ApiClient()
-    yield client
-    client.close()
-
-
-@pytest.fixture()
-def products_client() -> Generator[ProductsClient]:
-    """Provide a products API client."""
-    client = ProductsClient()
+def base_client() -> Generator[BaseClient]:
+    """Provide a transport-level API client."""
+    client = BaseClient()
     yield client
     client.close()
 

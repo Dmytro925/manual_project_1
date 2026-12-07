@@ -4,7 +4,7 @@ import allure
 from requests import Response
 
 from config.environments import get_standard_user
-from src.api import ProductsClient, UserClient
+from src.api import BaseClient, UserClient
 
 
 def _assert_product_contract(product: dict[str, object]) -> None:
@@ -103,7 +103,7 @@ def _assert_route_not_found(response: Response) -> None:
 @allure.feature("Products")
 @allure.severity(allure.severity_level.CRITICAL)
 @allure.title("Fetching the product catalog returns the full active product list")
-def test_catalog_returns_full_active_product_list(products_client: ProductsClient):
+def test_catalog_returns_full_active_product_list(base_client: BaseClient):
     """An unauthenticated GET /api/products returns the full active product
     catalog with the standard success envelope: HTTP 200, a non-empty data array
     whose length equals meta.total, every element a fully documented product item
@@ -115,7 +115,7 @@ def test_catalog_returns_full_active_product_list(products_client: ProductsClien
     Preconditions: none (public endpoint, no authentication required).
     """
     with allure.step("Send GET /api/products with no Authorization header"):
-        response = products_client.get("/api/products")
+        response = base_client.get("/api/products")
         payload = _assert_full_catalog(response)
 
         for product in payload["data"]:
@@ -135,7 +135,7 @@ def test_catalog_returns_full_active_product_list(products_client: ProductsClien
     "The catalog is public — authentication is neither required nor inspected"
 )
 def test_catalog_ignores_authentication_credentials(
-    products_client: ProductsClient,
+    base_client: BaseClient,
     standard_user_client: UserClient,
     admin_user_client: UserClient,
 ):
@@ -157,14 +157,14 @@ def test_catalog_ignores_authentication_credentials(
         "Send GET /api/products with no Authorization header and record "
         "meta.total as the baseline"
     ):
-        response = products_client.get("/api/products")
+        response = base_client.get("/api/products")
         payload = _assert_full_catalog(response)
         baseline_total = payload["meta"]["total"]
 
     with allure.step(
         "Send GET /api/products with Authorization: Bearer <standard user access token>"
     ):
-        response = products_client.get(
+        response = base_client.get(
             "/api/products",
             headers={
                 "Authorization": (
@@ -177,7 +177,7 @@ def test_catalog_ignores_authentication_credentials(
     with allure.step(
         "Send GET /api/products with Authorization: Bearer <admin access token>"
     ):
-        response = products_client.get(
+        response = base_client.get(
             "/api/products",
             headers={
                 "Authorization": f"Bearer {admin_user_client.user_session.access_token}"
@@ -186,7 +186,7 @@ def test_catalog_ignores_authentication_credentials(
         _assert_catalog_matches_baseline(response, baseline_total)
 
     with allure.step("Send GET /api/products with Authorization: Bearer not.a.jwt"):
-        response = products_client.get(
+        response = base_client.get(
             "/api/products", headers={"Authorization": "Bearer not.a.jwt"}
         )
         _assert_catalog_matches_baseline(response, baseline_total)
@@ -195,7 +195,7 @@ def test_catalog_ignores_authentication_credentials(
         "Send GET /api/products with Authorization: Basic "
         "<standard account credentials>"
     ):
-        response = products_client.get(
+        response = base_client.get(
             "/api/products", auth=(standard_user.username, standard_user.password)
         )
         _assert_catalog_matches_baseline(response, baseline_total)
@@ -205,7 +205,7 @@ def test_catalog_ignores_authentication_credentials(
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
 @allure.title("The public catalog ignores query parameters and is not paginated")
-def test_catalog_ignores_query_parameters(products_client: ProductsClient):
+def test_catalog_ignores_query_parameters(base_client: BaseClient):
     """GET /api/products returns the whole active catalog regardless of the
     query string: pagination and filter/sort parameters (page, limit, name,
     sortBy, direction) and completely unknown parameters are accepted but have
@@ -221,13 +221,13 @@ def test_catalog_ignores_query_parameters(products_client: ProductsClient):
         "Send GET /api/products with no query parameters and record the ordered "
         "list of product ids and meta.total as the baseline"
     ):
-        response = products_client.get("/api/products")
+        response = base_client.get("/api/products")
         payload = _assert_full_catalog(response)
         baseline_total = payload["meta"]["total"]
         baseline_ids = [product["id"] for product in payload["data"]]
 
     with allure.step("Send GET /api/products?page=99&limit=1"):
-        response = products_client.get("/api/products", params={"page": 99, "limit": 1})
+        response = base_client.get("/api/products", params={"page": 99, "limit": 1})
         _assert_catalog_matches_baseline(response, baseline_total)
         data = response.json()["data"]
         product_ids = [product["id"] for product in data]
@@ -237,7 +237,7 @@ def test_catalog_ignores_query_parameters(products_client: ProductsClient):
         )
 
     with allure.step("Send GET /api/products?name=Wireless&sortBy=price&direction=asc"):
-        response = products_client.get(
+        response = base_client.get(
             "/api/products",
             params={"name": "Wireless", "sortBy": "price", "direction": "asc"},
         )
@@ -250,9 +250,7 @@ def test_catalog_ignores_query_parameters(products_client: ProductsClient):
         )
 
     with allure.step("Send GET /api/products?foo=bar&baz=42"):
-        response = products_client.get(
-            "/api/products", params={"foo": "bar", "baz": 42}
-        )
+        response = base_client.get("/api/products", params={"foo": "bar", "baz": 42})
         _assert_catalog_matches_baseline(response, baseline_total)
         data = response.json()["data"]
         product_ids = [product["id"] for product in data]
@@ -267,7 +265,7 @@ def test_catalog_ignores_query_parameters(products_client: ProductsClient):
 @allure.severity(allure.severity_level.NORMAL)
 @allure.title("Inactive products are excluded from the public catalog")
 def test_catalog_excludes_inactive_products(
-    products_client: ProductsClient,
+    base_client: BaseClient,
     disposable_inactive_product: int,
 ):
     """The catalog endpoint lists only active products: a product that exists in
@@ -281,7 +279,7 @@ def test_catalog_excludes_inactive_products(
     comes from the environment.
     """
     with allure.step("Send GET /api/products with no Authorization header"):
-        response = products_client.get("/api/products")
+        response = base_client.get("/api/products")
         _assert_status(response, 200)
         payload = response.json()
         assert payload["success"] is True, (
@@ -300,7 +298,7 @@ def test_catalog_excludes_inactive_products(
 @allure.severity(allure.severity_level.NORMAL)
 @allure.title("Requests that do not match GET /api/products never return the catalog")
 def test_requests_which_never_return_the_catalog(
-    products_client: ProductsClient,
+    base_client: BaseClient,
 ):
     """Only the exact GET /api/products request serves the catalog. The same
     path with a trailing slash, and the path with PUT or DELETE, are answered by
@@ -316,19 +314,19 @@ def test_requests_which_never_return_the_catalog(
     Preconditions: None.
     """
     with allure.step("Send GET /api/products/ (trailing slash)"):
-        _assert_route_not_found(products_client.get("/api/products/"))
+        _assert_route_not_found(base_client.get("/api/products/"))
 
     with allure.step("Send PUT /api/products"):
-        _assert_route_not_found(products_client.put("/api/products"))
+        _assert_route_not_found(base_client.put("/api/products"))
 
     with allure.step("Send DELETE /api/products"):
-        _assert_route_not_found(products_client.delete("/api/products"))
+        _assert_route_not_found(base_client.delete("/api/products"))
 
     with allure.step(
         "(corroboration) Send POST /api/products with no body and no "
         "Authorization header"
     ):
-        response = products_client.post("/api/products")
+        response = base_client.post("/api/products")
         _assert_status(response, 401)
         assert response.json() == {
             "success": False,
@@ -344,7 +342,7 @@ def test_requests_which_never_return_the_catalog(
 @allure.severity(allure.severity_level.NORMAL)
 @allure.title("The catalog is returned in a stable name order")
 def test_catalog_returns_products_in_stable_name_order(
-    products_client: ProductsClient,
+    base_client: BaseClient,
 ):
     """Consecutive GET /api/products calls return the products in the same order,
     and that order is ascending by product name using a case-sensitive comparison
@@ -358,7 +356,7 @@ def test_catalog_returns_products_in_stable_name_order(
     with allure.step(
         "Send GET /api/products and record the ordered list of name values as R1"
     ):
-        response = products_client.get("/api/products")
+        response = base_client.get("/api/products")
         baseline_names = [
             product["name"] for product in _assert_full_catalog(response)["data"]
         ]
@@ -369,7 +367,7 @@ def test_catalog_returns_products_in_stable_name_order(
     with allure.step(
         "Send GET /api/products again and record the ordered list of name values as R2"
     ):
-        response = products_client.get("/api/products")
+        response = base_client.get("/api/products")
         names = [product["name"] for product in _assert_full_catalog(response)["data"]]
         assert names == baseline_names, (
             f"{_request_label(response)} returned a different product order "

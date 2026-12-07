@@ -1,9 +1,9 @@
 from typing import Any
 
-from src.api.base_client import ApiClient
+from src.api.base_client import BaseClient
 
 
-class ProductsClient(ApiClient):
+class ProductsClient(BaseClient):
     """Client for products API endpoints."""
 
     def create_product(

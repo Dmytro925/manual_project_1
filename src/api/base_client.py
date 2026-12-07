@@ -26,8 +26,8 @@ def _log_response(response: Response, **kwargs: object) -> None:
     logger.info("Response body:\n%s", sanitize_response_body(response.content))
 
 
-class ApiClient:
-    """Base HTTP client for API requests."""
+class BaseClient:
+    """Transport-level base client for HTTP requests."""
 
     def __init__(
         self,

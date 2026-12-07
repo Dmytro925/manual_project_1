@@ -3,7 +3,7 @@ from typing import Any
 
 import requests
 
-from src.api.base_client import ApiClient
+from src.api.base_client import BaseClient
 
 
 @dataclass(frozen=True)
@@ -19,7 +19,7 @@ class UserSession:
         return self.user["username"]
 
 
-class UserClient(ApiClient):
+class UserClient(BaseClient):
     """API client authenticated as a specific user."""
 
     def __init__(

@@ -1,12 +1,8 @@
-from src.api.base_client import ApiClient
+from src.api.base_client import BaseClient
 from src.api.user_client import UserClient, UserSession
 
 
-class AuthError(Exception):
-    """Raised when authentication fails."""
-
-
-class AuthClient(ApiClient):
+class AuthClient(BaseClient):
     """Client for authentication API endpoints."""
 
     def login(self, username: str, password: str) -> UserClient:
@@ -15,9 +11,7 @@ class AuthClient(ApiClient):
             "/api/auth/login",
             json={"username": username, "password": password},
         )
-
-        if response.status_code != 200:
-            raise AuthError(f"Login failed: {response.status_code} {response.text}")
+        response.raise_for_status()
 
         data = response.json()["data"]
         user_session = UserSession(
@@ -37,9 +31,7 @@ class AuthClient(ApiClient):
             "/api/auth/signup",
             json={"email": email, "phone": phone, "password": password},
         )
-
-        if response.status_code != 201:
-            raise AuthError(f"Signup failed: {response.status_code} {response.text}")
+        response.raise_for_status()
 
         data = response.json()["data"]
         user_session = UserSession(
