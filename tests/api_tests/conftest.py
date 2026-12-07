@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from config.environments import get_standard_user
+from config.environments import get_admin_user, get_standard_user
 from src.api import ApiClient, AuthClient, ProductsClient, UserClient
 
 # Fixture-local values for throwaway signups, not environment credentials.
@@ -62,10 +62,60 @@ def disposable_account(auth_client: AuthClient) -> DisposableAccount:
 
 
 @pytest.fixture
-def standard_user_login_api(auth_client: AuthClient) -> UserClient:
+def standard_user_client(auth_client: AuthClient) -> UserClient:
     """Authenticate as the standard user."""
     user = get_standard_user()
     return auth_client.login(
         username=user.username,
         password=user.password,
     )
+
+
+@pytest.fixture
+def admin_user_client(auth_client: AuthClient) -> UserClient:
+    """Authenticate as the admin."""
+    user = get_admin_user()
+    return auth_client.login(
+        username=user.username,
+        password=user.password,
+    )
+
+
+@pytest.fixture
+def standard_user_products_client(
+    standard_user_client: UserClient,
+) -> ProductsClient:
+    """Provide a products client authenticated as the standard user."""
+    return ProductsClient.for_user(standard_user_client)
+
+
+@pytest.fixture
+def admin_products_client(admin_user_client: UserClient) -> ProductsClient:
+    """Provide a products client authenticated as the admin."""
+    return ProductsClient.for_user(admin_user_client)
+
+
+@pytest.fixture
+def disposable_inactive_product(
+    admin_products_client: ProductsClient,
+) -> Generator[int]:
+    """Create a deactivated throwaway product and remove it after the test."""
+    name = f"PROD-004 fixture {uuid.uuid4().hex}"
+    created = admin_products_client.create_product(
+        name=name,
+        price=19.99,
+        stock=1,
+        is_active=True,
+    )
+    product_id = created["data"]["id"]
+    try:
+        admin_products_client.update_product(
+            product_id,
+            name=name,
+            price=19.99,
+            stock=1,
+            is_active=False,
+        )
+        yield product_id
+    finally:
+        admin_products_client.bulk_delete_products([product_id])
