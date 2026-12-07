@@ -30,14 +30,6 @@ def base_client() -> Generator[BaseClient]:
 
 
 @pytest.fixture()
-def products_client() -> Generator[ProductsClient]:
-    """Provide a products API client."""
-    client = ProductsClient()
-    yield client
-    client.close()
-
-
-@pytest.fixture()
 def auth_client() -> Generator[AuthClient]:
     """Provide an authentication API client."""
     client = AuthClient()
