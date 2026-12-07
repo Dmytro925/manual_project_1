@@ -26,7 +26,7 @@ from src.pages import CatalogPage, LoginPage
 Inside those packages, import concrete sibling modules instead:
 
 ```python
-from src.api.base_client import ApiClient
+from src.api.base_client import BaseClient
 from src.pages.base_page import BasePage
 ```
 
@@ -42,8 +42,9 @@ Importing a package's own facade from its implementation modules can introduce c
 
 ## API clients and fixtures
 
-- Put reusable HTTP behavior in `ApiClient` and endpoint-specific behavior in the appropriate client. API tests use requests-based clients independently of browser fixtures.
-- Functional tests send raw HTTP verbs with explicit paths and assert against the returned `Response`: status first, then headers, then body. Client business methods such as `create_product`, `bulk_delete_products`, and `login` sit one level above: they are consumed by fixtures and future end-to-end tests, take explicit typed parameters that map to request fields, call `raise_for_status()`, and return the parsed JSON payload. A helper neither swallows a failed request nor invents field values the caller should choose.
+- Two client levels, and the type carries the level. `BaseClient` is the transport base: it owns the HTTP session and sends requests with `get`, `post`, `put`, `patch`, and `delete`. Domain clients (`AuthClient`, `ProductsClient`, `UserClient`, and `for_user` derivatives) sit one level above it and expose business operations. API tests use requests-based clients independently of browser fixtures.
+- Functional test bodies send every request through the `base_client` fixture and assert against the returned `Response`: status first, then headers, then body. Method, path, and per-request credentials (`headers=`/`auth=`) are explicit in the test, so a test never depends on whichever login last wrote an `Authorization` header into a shared session. Test files do not import domain clients for transport; a fixture-supplied `UserClient` may appear in a test signature only to read state such as `user_session.access_token` for an explicit header.
+- Domain-client business methods such as `create_product`, `bulk_delete_products`, and `login` are consumed by fixtures, dependent setup calls, and future end-to-end tests, not by functional test bodies: they take explicit typed parameters that map to request fields, call `raise_for_status()`, and return the parsed JSON payload. A helper neither swallows a failed request nor invents field values the caller should choose.
 - API responses are already logged through the base client's response hook. Use that logging rather than adding per-test prints or duplicate response dumps.
 - The fixture that creates an HTTP session owns its cleanup: yield the client and close it during teardown. A `UserClient` returned by `AuthClient.login()` shares the authentication client's session, so its dependent fixture should not close that session again.
 - Fixtures prepare reusable starting states, such as an authenticated catalog or a cart containing a product. Keep scenario-specific actions, such as logout, and their assertions visible in the test. Reuse fixture dependencies instead of repeating setup sequences.
