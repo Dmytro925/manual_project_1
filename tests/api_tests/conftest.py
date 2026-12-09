@@ -1,6 +1,7 @@
 import uuid
 from collections.abc import Generator
 from dataclasses import dataclass
+from typing import Any
 
 import pytest
 
@@ -85,6 +86,18 @@ def standard_user_products_client(
 def admin_products_client(admin_user_client: UserClient) -> ProductsClient:
     """Provide a products client authenticated as the admin."""
     return ProductsClient.for_user(admin_user_client)
+
+
+@pytest.fixture
+def active_product(base_client: BaseClient) -> dict[str, Any]:
+    """Return an active catalog product, the known-slug precondition for detail reads."""
+    response = base_client.get("/api/products")
+    response.raise_for_status()
+    for product in response.json()["data"]:
+        if product["isActive"]:
+            return product
+    msg = "GET /api/products returned no active product"
+    raise RuntimeError(msg)
 
 
 @pytest.fixture

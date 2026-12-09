@@ -1,0 +1,205 @@
+from typing import Any
+
+import allure
+from requests import Response
+
+from config.environments import get_standard_user
+from src.api import BaseClient, UserClient
+
+
+def _request_label(response: Response) -> str:
+    """Name the request for assertion failure messages."""
+    return f"{response.request.method} {response.url}"
+
+
+def _assert_status(response: Response, expected: int) -> None:
+    """Assert the response status, naming the request on failure."""
+    assert response.status_code == expected, (
+        f"{_request_label(response)} returned {response.status_code}, "
+        f"expected {expected}"
+    )
+
+
+def _assert_json_content_type(response: Response) -> None:
+    """Assert that the response is served as JSON."""
+    content_type = response.headers["Content-Type"]
+    assert content_type.startswith("application/json"), (
+        f"{_request_label(response)} returned Content-Type {content_type!r}"
+    )
+
+
+def _assert_product_record(product: dict[str, Any]) -> None:
+    """Assert that a product record carries every documented field and type."""
+    product_id = product["id"]
+    assert isinstance(product_id, int) and not isinstance(product_id, bool), (
+        f"product {product_id}: id is not an integer"
+    )
+    assert product_id > 0, f"product {product_id}: id is not positive"
+
+    for field in ("name", "slug", "description", "imageUrl", "imageKey"):
+        assert isinstance(product[field], str), (
+            f"product {product_id}: {field} is not a string"
+        )
+
+    price = product["price"]
+    assert isinstance(price, (int, float)) and not isinstance(price, bool), (
+        f"product {product_id}: price is not a number"
+    )
+    assert price > 0, f"product {product_id}: price is not positive"
+
+    stock = product["stock"]
+    assert isinstance(stock, int) and not isinstance(stock, bool), (
+        f"product {product_id}: stock is not an integer"
+    )
+    assert stock >= 0, f"product {product_id}: stock is negative"
+
+    assert product["isActive"] is True, f"product {product_id}: product is not active"
+
+    for field in ("createdAt", "updatedAt"):
+        assert isinstance(product[field], str) and product[field], (
+            f"product {product_id}: {field} is not a non-empty string"
+        )
+
+
+def _assert_same_data(response: Response, baseline: dict[str, Any]) -> None:
+    """Assert a 200 success response carrying the same data as the baseline."""
+    _assert_status(response, 200)
+    payload = response.json()
+    assert payload["success"] is True, (
+        f"{_request_label(response)} returned success = {payload['success']!r}"
+    )
+    assert payload["data"] == baseline, (
+        f"{_request_label(response)} returned different product data than the "
+        f"anonymous request"
+    )
+
+
+@allure.id("PSLUG-001")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.CRITICAL)
+@allure.title("Fetching an active product by slug returns its complete product record")
+def test_active_product_by_slug_returns_complete_record(
+    base_client: BaseClient,
+    active_product: dict[str, Any],
+):
+    """The public detail endpoint serves an active product under its exact slug:
+    HTTP 200 with a single-resource success envelope (data object, no meta) and
+    the full product record — every documented field present, the description in
+    full (not truncated), and slug echoing the requested slug.
+
+    Trace: FR-PROD-009 (complete product information), FRD 11.2 (get product by
+    slug); API doc "Get Single Product".
+
+    Preconditions: an active product with a known slug S is available (setup:
+    GET /api/products).
+    """
+    slug = active_product["slug"]
+
+    with allure.step("Send GET /api/products/<S> with no Authorization header"):
+        response = base_client.get(f"/api/products/{slug}")
+        _assert_status(response, 200)
+        _assert_json_content_type(response)
+
+        payload = response.json()
+        assert set(payload) == {"success", "data"}, (
+            f"{_request_label(response)} returned payload keys {sorted(payload)}, "
+            f'expected only "success" and "data"'
+        )
+        assert payload["success"] is True, (
+            f"{_request_label(response)} returned success = {payload['success']!r}"
+        )
+
+        product = payload["data"]
+        assert isinstance(product, dict), (
+            f"{_request_label(response)} returned a non-object data field"
+        )
+        _assert_product_record(product)
+
+        assert product["slug"] == slug, (
+            f"{_request_label(response)} returned slug {product['slug']!r}, "
+            f"expected {slug!r}"
+        )
+        assert product["description"] == active_product["description"], (
+            f"{_request_label(response)} returned a truncated or altered description"
+        )
+
+
+@allure.id("PSLUG-002")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title(
+    "The product detail is public — authentication is neither required nor inspected"
+)
+def test_product_detail_ignores_authentication_credentials(
+    base_client: BaseClient,
+    standard_user_client: UserClient,
+    admin_user_client: UserClient,
+    active_product: dict[str, Any],
+):
+    """GET /api/products/:slug serves the product identically whether the caller
+    is anonymous or presents valid or garbage credentials: no Authorization
+    header, a standard user’s access token, the admin’s access token, a malformed
+    Bearer token, and the standard account’s Basic credentials all return HTTP 200
+    with the same product data. The endpoint never rejects a request over its
+    credentials (contrast the admin-only routes).
+
+    Trace: FRD 11.2 (Auth Required: No); API doc “Public Endpoints”.
+
+    Preconditions: an active product with a known slug S is available (setup:
+    GET /api/products); standard-user and admin clients are authenticated; the
+    standard account’s Basic credentials come from the environment.
+    """
+    standard_user = get_standard_user()
+    slug = active_product["slug"]
+
+    with allure.step(
+        "Send GET /api/products/<S> with no Authorization header and record data as D"
+    ):
+        response = base_client.get(f"/api/products/{slug}")
+        _assert_status(response, 200)
+        payload = response.json()
+        assert payload["success"] is True, (
+            f"{_request_label(response)} returned success = {payload['success']!r}"
+        )
+        baseline = payload["data"]
+
+    with allure.step(
+        "Send GET /api/products/<S> with Authorization: Bearer <standard user access token>"
+    ):
+        response = base_client.get(
+            f"/api/products/{slug}",
+            headers={
+                "Authorization": (
+                    f"Bearer {standard_user_client.user_session.access_token}"
+                )
+            },
+        )
+        _assert_same_data(response, baseline)
+
+    with allure.step(
+        "Send GET /api/products/<S> with Authorization: Bearer <admin access token>"
+    ):
+        response = base_client.get(
+            f"/api/products/{slug}",
+            headers={
+                "Authorization": f"Bearer {admin_user_client.user_session.access_token}"
+            },
+        )
+        _assert_same_data(response, baseline)
+
+    with allure.step("Send GET /api/products/<S> with Authorization: Bearer not.a.jwt"):
+        response = base_client.get(
+            f"/api/products/{slug}",
+            headers={"Authorization": "Bearer not.a.jwt"},
+        )
+        _assert_same_data(response, baseline)
+
+    with allure.step(
+        "Send GET /api/products/<S> with Authorization: Basic "
+        "<standard account credentials>"
+    ):
+        response = base_client.get(
+            f"/api/products/{slug}",
+            auth=(standard_user.username, standard_user.password),
+        )
+        _assert_same_data(response, baseline)
