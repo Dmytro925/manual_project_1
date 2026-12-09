@@ -203,3 +203,45 @@ def test_product_detail_ignores_authentication_credentials(
             auth=(standard_user.username, standard_user.password),
         )
         _assert_same_data(response, baseline)
+
+
+@allure.id("PSLUG-003")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title(
+    "Slugs that name no active product are answered with the product-not-found error"
+)
+def test_unregistered_slug_returns_product_not_found(base_client: BaseClient):
+    """A slug that no active product uses is refused with HTTP 404 and the
+    documented JSON not-found contract naming the product; no product data is
+    returned.
+
+    Trace: FR-PROD-011 (invalid product slug -> not found), FR-ERR-004; API doc
+    “Get Single Product” and HTTP status table (404).
+
+    Preconditions: none (public endpoint; the slug below is a name no product can
+    legitimately have).
+    """
+    with allure.step(
+        "Send GET /api/products/no-such-product-xyz-12345 (a syntactically valid, "
+        "unregistered slug) with no Authorization header"
+    ):
+        response = base_client.get("/api/products/no-such-product-xyz-12345")
+        _assert_status(response, 404)
+        _assert_json_content_type(response)
+
+        payload = response.json()
+        assert payload["success"] is False, (
+            f"{_request_label(response)} returned success = {payload['success']!r}"
+        )
+        assert payload["error"]["code"] == "NOT_FOUND", (
+            f"{_request_label(response)} returned error.code = "
+            f"{payload['error']['code']!r}"
+        )
+        assert payload["error"]["message"] == "Product not found", (
+            f"{_request_label(response)} returned error.message = "
+            f"{payload['error']['message']!r}"
+        )
+        assert "data" not in payload, (
+            f"{_request_label(response)} returned a data key for an unknown slug"
+        )
