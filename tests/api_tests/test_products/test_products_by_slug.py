@@ -74,6 +74,27 @@ def _assert_same_data(response: Response, baseline: dict[str, Any]) -> None:
     )
 
 
+def _assert_product_not_found(response: Response) -> None:
+    """Assert the JSON product-not-found contract for an unknown slug."""
+    _assert_status(response, 404)
+    _assert_json_content_type(response)
+
+    payload = response.json()
+    assert payload["success"] is False, (
+        f"{_request_label(response)} returned success = {payload['success']!r}"
+    )
+    assert payload["error"]["code"] == "NOT_FOUND", (
+        f"{_request_label(response)} returned error.code = {payload['error']['code']!r}"
+    )
+    assert payload["error"]["message"] == "Product not found", (
+        f"{_request_label(response)} returned error.message = "
+        f"{payload['error']['message']!r}"
+    )
+    assert "data" not in payload, (
+        f"{_request_label(response)} returned a data key for an unknown slug"
+    )
+
+
 @allure.id("PSLUG-001")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.CRITICAL)
@@ -227,21 +248,57 @@ def test_unregistered_slug_returns_product_not_found(base_client: BaseClient):
         "unregistered slug) with no Authorization header"
     ):
         response = base_client.get("/api/products/no-such-product-xyz-12345")
-        _assert_status(response, 404)
-        _assert_json_content_type(response)
+        _assert_product_not_found(response)
 
-        payload = response.json()
-        assert payload["success"] is False, (
-            f"{_request_label(response)} returned success = {payload['success']!r}"
-        )
-        assert payload["error"]["code"] == "NOT_FOUND", (
-            f"{_request_label(response)} returned error.code = "
-            f"{payload['error']['code']!r}"
-        )
-        assert payload["error"]["message"] == "Product not found", (
-            f"{_request_label(response)} returned error.message = "
-            f"{payload['error']['message']!r}"
-        )
-        assert "data" not in payload, (
-            f"{_request_label(response)} returned a data key for an unknown slug"
-        )
+
+@allure.id("PSLUG-004")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title(
+    "Slug lookup is exact — case and separator variants of a real slug are not found"
+)
+def test_slug_lookup_is_exact(
+    base_client: BaseClient,
+    active_product: dict[str, Any],
+):
+    """The slug lookup is byte-exact and case-sensitive. Every catalog slug is
+    lowercase kebab-case ASCII, so presenting the same slug in uppercase,
+    capitalized, with URL-encoded spaces instead of hyphens, or with a leading
+    encoded space matches no product. Each variant is answered by the slug
+    endpoint itself with the JSON product-not-found error (not a routing-level
+    error): the request reaches the product lookup and is rejected only because no
+    product carries that slug.
+
+    Trace: FR-PROD-011 (invalid product slug).
+
+    Preconditions: an active product with a known lowercase kebab-case ASCII slug
+    S is available (setup: GET /api/products).
+    """
+    slug = active_product["slug"]
+    uppercase = slug.upper()
+    capitalized = slug[:1].upper() + slug[1:]
+    spaced = slug.replace("-", "%20")
+
+    with allure.step(
+        f"Send GET /api/products/{uppercase} (S in ALL UPPERCASE) with no "
+        "Authorization header"
+    ):
+        _assert_product_not_found(base_client.get(f"/api/products/{uppercase}"))
+
+    with allure.step(
+        f"Send GET /api/products/{capitalized} (S with its first letter "
+        "capitalized) with no Authorization header"
+    ):
+        _assert_product_not_found(base_client.get(f"/api/products/{capitalized}"))
+
+    with allure.step(
+        f"Send GET /api/products/{spaced} (S with every hyphen replaced by %20) "
+        "with no Authorization header"
+    ):
+        _assert_product_not_found(base_client.get(f"/api/products/{spaced}"))
+
+    with allure.step(
+        f"Send GET /api/products/%20{slug} (one leading encoded space) with no "
+        "Authorization header"
+    ):
+        _assert_product_not_found(base_client.get(f"/api/products/%20{slug}"))
