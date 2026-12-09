@@ -101,11 +101,11 @@ def active_product(base_client: BaseClient) -> dict[str, Any]:
 
 
 @pytest.fixture
-def disposable_inactive_product(
+def disposable_deactivated_product(
     admin_products_client: ProductsClient,
-) -> Generator[int]:
+) -> Generator[dict[str, Any]]:
     """Create a deactivated throwaway product and remove it after the test."""
-    name = f"PROD-004 fixture {uuid.uuid4().hex}"
+    name = f"disposable inactive product {uuid.uuid4().hex}"
     created = admin_products_client.create_product(
         name=name,
         price=19.99,
@@ -121,6 +121,14 @@ def disposable_inactive_product(
             stock=1,
             is_active=False,
         )
-        yield product_id
+        yield {"id": product_id, "slug": created["data"]["slug"]}
     finally:
         admin_products_client.bulk_delete_products([product_id])
+
+
+@pytest.fixture
+def disposable_inactive_product(
+    disposable_deactivated_product: dict[str, Any],
+) -> int:
+    """Return the id of the deactivated throwaway product."""
+    return disposable_deactivated_product["id"]

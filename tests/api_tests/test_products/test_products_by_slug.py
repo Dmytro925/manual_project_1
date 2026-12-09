@@ -302,3 +302,29 @@ def test_slug_lookup_is_exact(
         "Authorization header"
     ):
         _assert_product_not_found(base_client.get(f"/api/products/%20{slug}"))
+
+
+@allure.id("PSLUG-005")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title("A deactivated product is no longer served by slug")
+def test_deactivated_product_is_not_served_by_slug(
+    base_client: BaseClient,
+    disposable_deactivated_product: dict[str, Any],
+):
+    """The detail endpoint serves only active products: a product that exists in
+    the store but was deactivated by an admin is answered — by its still-known
+    slug — exactly like a slug that was never registered: the JSON
+    product-not-found error.
+
+    Trace: FR-ADM-012 (inactive products not shown in the catalog), FR-ADM-016
+    (public endpoints no longer list deactivated products).
+
+    Preconditions: a disposable inactive product P exists with recorded id and
+    slug SP; the admin client creates it, deactivates it, and removes it after the
+    test.
+    """
+    slug = disposable_deactivated_product["slug"]
+
+    with allure.step(f"Send GET /api/products/{slug} with no Authorization header"):
+        _assert_product_not_found(base_client.get(f"/api/products/{slug}"))
