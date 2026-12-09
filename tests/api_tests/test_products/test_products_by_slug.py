@@ -95,6 +95,39 @@ def _assert_product_not_found(response: Response) -> None:
     )
 
 
+def _assert_route_not_found(response: Response) -> None:
+    """Assert the router's plain-text 404 for an unmatched product route."""
+    _assert_status(response, 404)
+    content_type = response.headers["Content-Type"]
+    assert content_type.startswith("text/plain"), (
+        f"{_request_label(response)} returned Content-Type {content_type!r}"
+    )
+    assert response.text == "404 Not Found", (
+        f"{_request_label(response)} returned body {response.text!r}"
+    )
+
+
+def _assert_missing_authentication(response: Response) -> None:
+    """Assert the JSON missing-authentication error."""
+    _assert_status(response, 401)
+    _assert_json_content_type(response)
+
+    payload = response.json()
+    assert payload["success"] is False, (
+        f"{_request_label(response)} returned success = {payload['success']!r}"
+    )
+    assert payload["error"]["code"] == "UNAUTHORIZED", (
+        f"{_request_label(response)} returned error.code = {payload['error']['code']!r}"
+    )
+    assert payload["error"]["message"] == "Missing authentication", (
+        f"{_request_label(response)} returned error.message = "
+        f"{payload['error']['message']!r}"
+    )
+    assert "data" not in payload, (
+        f"{_request_label(response)} returned a data key for a protected route"
+    )
+
+
 @allure.id("PSLUG-001")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.CRITICAL)
@@ -380,3 +413,55 @@ def test_product_detail_ignores_query_parameters(
             params={"name": "Wireless", "sortBy": "price", "direction": "asc"},
         )
         _assert_same_data(response, baseline)
+
+
+@allure.id("PSLUG-007")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title("Only GET matches the product detail route")
+def test_only_get_matches_product_detail_route(
+    base_client: BaseClient,
+    active_product: dict[str, Any],
+):
+    """The product path serves the detail record only under GET. The same product
+    path with a trailing slash or an extra path segment, and the path with PUT or
+    POST, are answered by the router with HTTP 404 and a plain-text 404 Not Found
+    body — not a JSON error envelope — and never return product data. PATCH and
+    DELETE on the same path are claimed by the admin product-update and admin
+    soft-delete routes (/api/products/:id), so unauthenticated they answer 401
+    with the missing-authentication error rather than not-found — listed as
+    corroboration that those verbs hit the admin routes, not the detail route.
+
+    Trace: API doc HTTP status table (404, 401); FR-ERR-004.
+
+    Preconditions: an active product with a known slug S is available (setup:
+    GET /api/products).
+    """
+    slug = active_product["slug"]
+
+    with allure.step(f"Send GET /api/products/{slug}/ (trailing slash)"):
+        _assert_route_not_found(base_client.get(f"/api/products/{slug}/"))
+
+    with allure.step(
+        f"Send GET /api/products/{slug}/extra (an extra path segment after the slug)"
+    ):
+        _assert_route_not_found(base_client.get(f"/api/products/{slug}/extra"))
+
+    with allure.step(f"Send PUT /api/products/{slug}"):
+        _assert_route_not_found(base_client.put(f"/api/products/{slug}"))
+
+    with allure.step(f"Send POST /api/products/{slug}"):
+        _assert_route_not_found(base_client.post(f"/api/products/{slug}"))
+
+    with allure.step(
+        f"(corroboration) Send PATCH /api/products/{slug} with "
+        '{"isActive": false} and no Authorization header'
+    ):
+        _assert_missing_authentication(
+            base_client.patch(f"/api/products/{slug}", json={"isActive": False})
+        )
+
+    with allure.step(
+        f"(corroboration) Send DELETE /api/products/{slug} with no Authorization header"
+    ):
+        _assert_missing_authentication(base_client.delete(f"/api/products/{slug}"))
