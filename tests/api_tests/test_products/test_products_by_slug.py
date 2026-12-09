@@ -328,3 +328,55 @@ def test_deactivated_product_is_not_served_by_slug(
 
     with allure.step(f"Send GET /api/products/{slug} with no Authorization header"):
         _assert_product_not_found(base_client.get(f"/api/products/{slug}"))
+
+
+@allure.id("PSLUG-006")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title("The product detail ignores query parameters")
+def test_product_detail_ignores_query_parameters(
+    base_client: BaseClient,
+    active_product: dict[str, Any],
+):
+    """GET /api/products/:slug returns the same product record regardless of the
+    query string: pagination, filtering, sorting, and completely unknown
+    parameters are accepted but have no effect — the exact same product data comes
+    back every time. The detail endpoint exposes no parameter contract.
+
+    Trace: API doc “Get Single Product” (no query parameters documented).
+
+    Preconditions: an active product with a known slug S is available (setup:
+    GET /api/products).
+    """
+    slug = active_product["slug"]
+
+    with allure.step(
+        f"Send GET /api/products/{slug} with no query parameters and record data as D"
+    ):
+        response = base_client.get(f"/api/products/{slug}")
+        _assert_status(response, 200)
+        payload = response.json()
+        assert payload["success"] is True, (
+            f"{_request_label(response)} returned success = {payload['success']!r}"
+        )
+        baseline = payload["data"]
+
+    with allure.step(
+        f"Send GET /api/products/{slug}?foo=bar&page=99&limit=1 (unknown and "
+        "paging parameters)"
+    ):
+        response = base_client.get(
+            f"/api/products/{slug}",
+            params={"foo": "bar", "page": 99, "limit": 1},
+        )
+        _assert_same_data(response, baseline)
+
+    with allure.step(
+        f"Send GET /api/products/{slug}?name=Wireless&sortBy=price&direction=asc "
+        "(parameters the admin product list accepts)"
+    ):
+        response = base_client.get(
+            f"/api/products/{slug}",
+            params={"name": "Wireless", "sortBy": "price", "direction": "asc"},
+        )
+        _assert_same_data(response, baseline)
