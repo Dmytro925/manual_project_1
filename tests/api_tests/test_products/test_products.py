@@ -5,6 +5,7 @@ from requests import Response
 
 from config.environments import get_standard_user
 from src.api import BaseClient, UserClient
+from tests.api_tests.conftest import DisposableProduct
 
 
 def _assert_product_contract(product: dict[str, object]) -> None:
@@ -266,7 +267,7 @@ def test_catalog_ignores_query_parameters(base_client: BaseClient):
 @allure.title("Inactive products are excluded from the public catalog")
 def test_catalog_excludes_inactive_products(
     base_client: BaseClient,
-    disposable_inactive_product: int,
+    disposable_deactivated_product: DisposableProduct,
 ):
     """The catalog endpoint lists only active products: a product that exists in
     the store but is deactivated by an admin does not appear in GET /api/products.
@@ -287,9 +288,9 @@ def test_catalog_excludes_inactive_products(
         )
 
         product_ids = [product["id"] for product in payload["data"]]
-        assert disposable_inactive_product not in product_ids, (
+        assert disposable_deactivated_product.id not in product_ids, (
             f"{_request_label(response)} returned the inactive fixture product "
-            f"{disposable_inactive_product}"
+            f"{disposable_deactivated_product.id}"
         )
 
 

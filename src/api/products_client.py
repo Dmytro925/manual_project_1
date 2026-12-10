@@ -6,6 +6,12 @@ from src.api.base_client import BaseClient
 class ProductsClient(BaseClient):
     """Client for products API endpoints."""
 
+    def get_products(self) -> dict[str, Any]:
+        """Return the public product catalog payload."""
+        response = self.get("/api/products")
+        response.raise_for_status()
+        return response.json()
+
     def create_product(
         self,
         name: str,

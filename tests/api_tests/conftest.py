@@ -1,6 +1,7 @@
 import uuid
 from collections.abc import Generator
 from dataclasses import dataclass
+from typing import Any
 
 import pytest
 
@@ -19,6 +20,14 @@ class DisposableAccount:
     username: str
     email: str
     password: str
+
+
+@dataclass(frozen=True)
+class DisposableProduct:
+    """A throwaway product created by a fixture and removed after the test."""
+
+    id: int
+    slug: str
 
 
 @pytest.fixture()
@@ -88,26 +97,44 @@ def admin_products_client(admin_user_client: UserClient) -> ProductsClient:
 
 
 @pytest.fixture
-def disposable_inactive_product(
+def disposable_deactivated_product(
     admin_products_client: ProductsClient,
-) -> Generator[int]:
+) -> Generator[DisposableProduct]:
     """Create a deactivated throwaway product and remove it after the test."""
-    name = f"PROD-004 fixture {uuid.uuid4().hex}"
+    name = f"disposable product {uuid.uuid4().hex}"
     created = admin_products_client.create_product(
         name=name,
         price=19.99,
         stock=1,
         is_active=True,
-    )
-    product_id = created["data"]["id"]
+    )["data"]
+    product = DisposableProduct(id=created["id"], slug=created["slug"])
     try:
         admin_products_client.update_product(
-            product_id,
+            product.id,
             name=name,
             price=19.99,
             stock=1,
             is_active=False,
         )
-        yield product_id
+        yield product
     finally:
-        admin_products_client.bulk_delete_products([product_id])
+        admin_products_client.bulk_delete_products([product.id])
+
+
+@pytest.fixture
+def products_client() -> Generator[ProductsClient]:
+    """Provide an unauthenticated products client for public reads."""
+    client = ProductsClient()
+    yield client
+    client.close()
+
+
+@pytest.fixture
+def known_active_product(products_client: ProductsClient) -> dict[str, Any]:
+    """Return an active catalog product with a kebab-case slug."""
+    for product in products_client.get_products()["data"]:
+        if product["isActive"] and "-" in product["slug"]:
+            return product
+    msg = "GET /api/products returned no active product with a kebab-case slug"
+    raise RuntimeError(msg)
