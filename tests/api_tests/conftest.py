@@ -22,6 +22,14 @@ class DisposableAccount:
     password: str
 
 
+@dataclass(frozen=True)
+class DisposableProduct:
+    """A throwaway product created by a fixture and removed after the test."""
+
+    id: int
+    slug: str
+
+
 @pytest.fixture()
 def base_client() -> Generator[BaseClient]:
     """Provide a transport-level API client."""
@@ -89,46 +97,46 @@ def admin_products_client(admin_user_client: UserClient) -> ProductsClient:
 
 
 @pytest.fixture
-def active_product(base_client: BaseClient) -> dict[str, Any]:
-    """Return an active catalog product, the known-slug precondition for detail reads."""
-    response = base_client.get("/api/products")
-    response.raise_for_status()
-    for product in response.json()["data"]:
-        if product["isActive"]:
-            return product
-    msg = "GET /api/products returned no active product"
-    raise RuntimeError(msg)
-
-
-@pytest.fixture
 def disposable_deactivated_product(
     admin_products_client: ProductsClient,
-) -> Generator[dict[str, Any]]:
+) -> Generator[DisposableProduct]:
     """Create a deactivated throwaway product and remove it after the test."""
-    name = f"disposable inactive product {uuid.uuid4().hex}"
+    name = f"disposable product {uuid.uuid4().hex}"
     created = admin_products_client.create_product(
         name=name,
         price=19.99,
         stock=1,
         is_active=True,
-    )
-    product_id = created["data"]["id"]
+    )["data"]
+    product = DisposableProduct(id=created["id"], slug=created["slug"])
     try:
         admin_products_client.update_product(
-            product_id,
+            product.id,
             name=name,
             price=19.99,
             stock=1,
             is_active=False,
         )
-        yield {"id": product_id, "slug": created["data"]["slug"]}
+        yield product
     finally:
-        admin_products_client.bulk_delete_products([product_id])
+        admin_products_client.bulk_delete_products([product.id])
 
 
 @pytest.fixture
-def disposable_inactive_product(
-    disposable_deactivated_product: dict[str, Any],
-) -> int:
-    """Return the id of the deactivated throwaway product."""
-    return disposable_deactivated_product["id"]
+def products_client() -> Generator[ProductsClient]:
+    """Provide an unauthenticated products client for public reads."""
+    client = ProductsClient()
+    try:
+        yield client
+    finally:
+        client.close()
+
+
+@pytest.fixture
+def known_active_product(products_client: ProductsClient) -> dict[str, Any]:
+    """Return an active catalog product with a kebab-case slug."""
+    for product in products_client.get_products()["data"]:
+        if product["isActive"] and "-" in product["slug"]:
+            return product
+    msg = "GET /api/products returned no active product with a kebab-case slug"
+    raise RuntimeError(msg)

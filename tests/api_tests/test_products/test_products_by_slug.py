@@ -5,6 +5,7 @@ from requests import Response
 
 from config.environments import get_standard_user
 from src.api import BaseClient, UserClient
+from tests.api_tests.conftest import DisposableProduct
 
 
 def _request_label(response: Response) -> str:
@@ -134,7 +135,7 @@ def _assert_missing_authentication(response: Response) -> None:
 @allure.title("Fetching an active product by slug returns its complete product record")
 def test_active_product_by_slug_returns_complete_record(
     base_client: BaseClient,
-    active_product: dict[str, Any],
+    known_active_product: dict[str, Any],
 ):
     """The public detail endpoint serves an active product under its exact slug:
     HTTP 200 with a single-resource success envelope (data object, no meta) and
@@ -147,7 +148,7 @@ def test_active_product_by_slug_returns_complete_record(
     Preconditions: an active product with a known slug S is available (setup:
     GET /api/products).
     """
-    slug = active_product["slug"]
+    slug = known_active_product["slug"]
 
     with allure.step("Send GET /api/products/<S> with no Authorization header"):
         response = base_client.get(f"/api/products/{slug}")
@@ -173,7 +174,7 @@ def test_active_product_by_slug_returns_complete_record(
             f"{_request_label(response)} returned slug {product['slug']!r}, "
             f"expected {slug!r}"
         )
-        assert product["description"] == active_product["description"], (
+        assert product["description"] == known_active_product["description"], (
             f"{_request_label(response)} returned a truncated or altered description"
         )
 
@@ -188,7 +189,7 @@ def test_product_detail_ignores_authentication_credentials(
     base_client: BaseClient,
     standard_user_client: UserClient,
     admin_user_client: UserClient,
-    active_product: dict[str, Any],
+    known_active_product: dict[str, Any],
 ):
     """GET /api/products/:slug serves the product identically whether the caller
     is anonymous or presents valid or garbage credentials: no Authorization
@@ -204,7 +205,7 @@ def test_product_detail_ignores_authentication_credentials(
     standard account’s Basic credentials come from the environment.
     """
     standard_user = get_standard_user()
-    slug = active_product["slug"]
+    slug = known_active_product["slug"]
 
     with allure.step(
         "Send GET /api/products/<S> with no Authorization header and record data as D"
@@ -292,7 +293,7 @@ def test_unregistered_slug_returns_product_not_found(base_client: BaseClient):
 )
 def test_slug_lookup_is_exact(
     base_client: BaseClient,
-    active_product: dict[str, Any],
+    known_active_product: dict[str, Any],
 ):
     """The slug lookup is byte-exact and case-sensitive. Every catalog slug is
     lowercase kebab-case ASCII, so presenting the same slug in uppercase,
@@ -307,7 +308,7 @@ def test_slug_lookup_is_exact(
     Preconditions: an active product with a known lowercase kebab-case ASCII slug
     S is available (setup: GET /api/products).
     """
-    slug = active_product["slug"]
+    slug = known_active_product["slug"]
     uppercase = slug.upper()
     capitalized = slug[:1].upper() + slug[1:]
     spaced = slug.replace("-", "%20")
@@ -343,7 +344,7 @@ def test_slug_lookup_is_exact(
 @allure.title("A deactivated product is no longer served by slug")
 def test_deactivated_product_is_not_served_by_slug(
     base_client: BaseClient,
-    disposable_deactivated_product: dict[str, Any],
+    disposable_deactivated_product: DisposableProduct,
 ):
     """The detail endpoint serves only active products: a product that exists in
     the store but was deactivated by an admin is answered — by its still-known
@@ -357,7 +358,7 @@ def test_deactivated_product_is_not_served_by_slug(
     slug SP; the admin client creates it, deactivates it, and removes it after the
     test.
     """
-    slug = disposable_deactivated_product["slug"]
+    slug = disposable_deactivated_product.slug
 
     with allure.step(f"Send GET /api/products/{slug} with no Authorization header"):
         _assert_product_not_found(base_client.get(f"/api/products/{slug}"))
@@ -369,7 +370,7 @@ def test_deactivated_product_is_not_served_by_slug(
 @allure.title("The product detail ignores query parameters")
 def test_product_detail_ignores_query_parameters(
     base_client: BaseClient,
-    active_product: dict[str, Any],
+    known_active_product: dict[str, Any],
 ):
     """GET /api/products/:slug returns the same product record regardless of the
     query string: pagination, filtering, sorting, and completely unknown
@@ -381,7 +382,7 @@ def test_product_detail_ignores_query_parameters(
     Preconditions: an active product with a known slug S is available (setup:
     GET /api/products).
     """
-    slug = active_product["slug"]
+    slug = known_active_product["slug"]
 
     with allure.step(
         f"Send GET /api/products/{slug} with no query parameters and record data as D"
@@ -421,7 +422,7 @@ def test_product_detail_ignores_query_parameters(
 @allure.title("Only GET matches the product detail route")
 def test_only_get_matches_product_detail_route(
     base_client: BaseClient,
-    active_product: dict[str, Any],
+    known_active_product: dict[str, Any],
 ):
     """The product path serves the detail record only under GET. The same product
     path with a trailing slash or an extra path segment, and the path with PUT or
@@ -437,7 +438,7 @@ def test_only_get_matches_product_detail_route(
     Preconditions: an active product with a known slug S is available (setup:
     GET /api/products).
     """
-    slug = active_product["slug"]
+    slug = known_active_product["slug"]
 
     with allure.step(f"Send GET /api/products/{slug}/ (trailing slash)"):
         _assert_route_not_found(base_client.get(f"/api/products/{slug}/"))
