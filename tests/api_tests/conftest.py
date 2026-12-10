@@ -126,10 +126,8 @@ def disposable_deactivated_product(
 def products_client() -> Generator[ProductsClient]:
     """Provide an unauthenticated products client for public reads."""
     client = ProductsClient()
-    try:
-        yield client
-    finally:
-        client.close()
+    yield client
+    client.close()
 
 
 @pytest.fixture
