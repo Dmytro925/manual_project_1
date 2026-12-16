@@ -1,0 +1,114 @@
+from typing import Any
+
+import allure
+from requests import Response
+
+from src.api import BaseClient
+
+
+def _request_label(response: Response) -> str:
+    """Name the request for assertion failure messages."""
+    return f"{response.request.method} {response.url}"
+
+
+def _assert_status(response: Response, expected: int) -> None:
+    """Assert the response status, naming the request on failure."""
+    assert response.status_code == expected, (
+        f"{_request_label(response)} returned {response.status_code}, "
+        f"expected {expected}"
+    )
+
+
+def _assert_json_content_type(response: Response) -> None:
+    """Assert that the response is served as JSON."""
+    content_type = response.headers["Content-Type"]
+    assert content_type.startswith("application/json"), (
+        f"{_request_label(response)} returned Content-Type {content_type!r}"
+    )
+
+
+def _assert_product_record(product: dict[str, Any]) -> None:
+    """Assert that a product record carries every documented field and type."""
+    product_id = product["id"]
+    assert isinstance(product_id, int) and not isinstance(product_id, bool), (
+        f"product {product_id}: id is not an integer"
+    )
+    assert product_id > 0, f"product {product_id}: id is not positive"
+
+    for field in ("name", "slug", "description", "imageUrl", "imageKey"):
+        assert isinstance(product[field], str), (
+            f"product {product_id}: {field} is not a string"
+        )
+
+    price = product["price"]
+    assert isinstance(price, (int, float)) and not isinstance(price, bool), (
+        f"product {product_id}: price is not a number"
+    )
+    assert price > 0, f"product {product_id}: price is not positive"
+
+    stock = product["stock"]
+    assert isinstance(stock, int) and not isinstance(stock, bool), (
+        f"product {product_id}: stock is not an integer"
+    )
+    assert stock >= 0, f"product {product_id}: stock is negative"
+
+    assert product["isActive"] is True, f"product {product_id}: product is not active"
+
+    for field in ("createdAt", "updatedAt"):
+        assert isinstance(product[field], str) and product[field], (
+            f"product {product_id}: {field} is not a non-empty string"
+        )
+
+
+@allure.id("PID-001")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.CRITICAL)
+@allure.title("Fetching an active product by id returns its complete product record")
+def test_active_product_by_id_returns_complete_record(
+    base_client: BaseClient,
+    known_active_product: dict[str, Any],
+):
+    """The public product detail-by-id endpoint serves an active product under its
+    numeric id: HTTP 200 with a single-resource success envelope (a data object, no
+    meta) and the full product record — every documented field present, the
+    description in full (not truncated), and id echoing the requested id. This is
+    the “check product availability” read the API doc advertises: stock and
+    isActive come back in the record.
+
+    Trace: FR-PROD-009 (complete product information), FRD 11.2 (get product by
+    ID); API doc “Get Product by ID” and “Check Product Availability”.
+
+    Preconditions: an active product with a known id N is available (setup:
+    GET /api/products).
+    """
+    product_id = known_active_product["id"]
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id} with no Authorization header"
+    ):
+        response = base_client.get(f"/api/products/id/{product_id}")
+        _assert_status(response, 200)
+        _assert_json_content_type(response)
+
+        payload = response.json()
+        assert set(payload) == {"success", "data"}, (
+            f"{_request_label(response)} returned payload keys {sorted(payload)}, "
+            f'expected only "success" and "data"'
+        )
+        assert payload["success"] is True, (
+            f"{_request_label(response)} returned success = {payload['success']!r}"
+        )
+
+        product = payload["data"]
+        assert isinstance(product, dict), (
+            f"{_request_label(response)} returned a non-object data field"
+        )
+        _assert_product_record(product)
+
+        assert product["id"] == product_id, (
+            f"{_request_label(response)} returned id {product['id']!r}, "
+            f"expected {product_id!r}"
+        )
+        assert product["description"] == known_active_product["description"], (
+            f"{_request_label(response)} returned a truncated or altered description"
+        )
