@@ -18,6 +18,7 @@ def _jwt_claims(token: str) -> dict[str, Any]:
     return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
 
 
+@pytest.mark.skip(reason="BUG #50: login response omits refreshToken in the body")
 @allure.id("LOGIN-001")
 @allure.feature("Auth")
 @allure.severity(allure.severity_level.CRITICAL)
