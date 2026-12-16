@@ -1,3 +1,0 @@
-2026-12-16 11:26:53 [    INFO]: POST https://qademo.com/api/auth/login -> 200 (base_client.py:20)
-2026-12-16 11:26:53 [    INFO]: Response body:
-{"success": true, "data": {"accessToken": "****", "user": {"id": 3, "username": "admin_user", "userType": "admin"}}} (base_client.py:26)

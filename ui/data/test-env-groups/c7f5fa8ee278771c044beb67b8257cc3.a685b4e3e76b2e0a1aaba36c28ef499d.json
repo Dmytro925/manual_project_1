@@ -1,1 +1,1 @@
-{"id":"c7f5fa8ee278771c044beb67b8257cc3.a685b4e3e76b2e0a1aaba36c28ef499d","fullName":"tests.ui_tests.test_login_page#test_standard_user_logout","name":"Logged-in user can logout","status":"broken","testResultsByEnv":{"default":"e49a416b17ba969d7134be9c1c19b7a4"}}
+{"id":"c7f5fa8ee278771c044beb67b8257cc3.a685b4e3e76b2e0a1aaba36c28ef499d","fullName":"tests.ui_tests.test_login_page#test_standard_user_logout","name":"Logged-in user can logout","status":"broken","testResultsByEnv":{"default":"471d0011f7925b8b1f54486e41e490d0"}}

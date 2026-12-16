@@ -1,3 +1,0 @@
-2026-12-16 11:26:52 [    INFO]: POST https://qademo.com/api/auth/login -> 400 (base_client.py:20)
-2026-12-16 11:26:52 [    INFO]: Response body:
-{"success": false, "error": {"issues": [{"code": "too_small", "minimum": 1, "type": "string", "inclusive": true, "exact": false, "message": "Username or email is required", "path": ["username"]}], "name": "ZodError"}} (base_client.py:26)

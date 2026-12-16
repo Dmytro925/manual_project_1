@@ -1,9 +1,0 @@
-2026-12-16 11:26:48 [    INFO]: POST https://qademo.com/api/auth/signup -> 201 (base_client.py:20)
-2026-12-16 11:26:48 [    INFO]: Response body:
-{"success": true, "data": {"accessToken": "****", "user": {"id": 3155, "username": "qa8b2d272d98424", "userType": "standard", "email": "****", "phone": "380501234567"}}} (base_client.py:26)
-2026-12-16 11:26:49 [    INFO]: POST https://qademo.com/api/auth/login -> 200 (base_client.py:20)
-2026-12-16 11:26:49 [    INFO]: Response body:
-{"success": true, "data": {"accessToken": "****", "user": {"id": 3155, "username": "qa8b2d272d98424", "userType": "standard", "email": "****", "phone": "380501234567"}}} (base_client.py:26)
-2026-12-16 11:26:50 [    INFO]: POST https://qademo.com/api/auth/login -> 200 (base_client.py:20)
-2026-12-16 11:26:50 [    INFO]: Response body:
-{"success": true, "data": {"accessToken": "****", "user": {"id": 3155, "username": "qa8b2d272d98424", "userType": "standard", "email": "****", "phone": "380501234567"}}} (base_client.py:26)

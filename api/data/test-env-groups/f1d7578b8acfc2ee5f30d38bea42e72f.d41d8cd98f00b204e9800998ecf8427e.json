@@ -1,1 +1,1 @@
-{"id":"f1d7578b8acfc2ee5f30d38bea42e72f.d41d8cd98f00b204e9800998ecf8427e","fullName":"tests.api_tests.test_auth#test_login_with_malformed_json_is_rejected","name":"Malformed JSON body is rejected","status":"passed","testResultsByEnv":{"default":"caa2fbec36693dc4840069f7b187a943"}}
+{"id":"f1d7578b8acfc2ee5f30d38bea42e72f.d41d8cd98f00b204e9800998ecf8427e","fullName":"tests.api_tests.test_auth#test_login_with_malformed_json_is_rejected","name":"Malformed JSON body is rejected","status":"passed","testResultsByEnv":{"default":"fb3b4728fa97b54ac90ae824e17a9271"}}

@@ -1,1 +1,1 @@
-{"id":"4ca58b3b802b691e6cb78fc111f326a8.a685b4e3e76b2e0a1aaba36c28ef499d","fullName":"tests.ui_tests.test_login_page#test_standard_user_login","name":"Standard user can login successfully","status":"broken","testResultsByEnv":{"default":"8835a2930f0a3737d7215b9837f58380"}}
+{"id":"4ca58b3b802b691e6cb78fc111f326a8.a685b4e3e76b2e0a1aaba36c28ef499d","fullName":"tests.ui_tests.test_login_page#test_standard_user_login","name":"Standard user can login successfully","status":"passed","testResultsByEnv":{"default":"fe523919c0d38794c4f61177c20228e6"}}

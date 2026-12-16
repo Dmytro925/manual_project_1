@@ -1,3 +1,0 @@
-2026-12-16 11:26:52 [    INFO]: POST https://qademo.com/api/auth/login -> 403 (base_client.py:20)
-2026-12-16 11:26:52 [    INFO]: Response body:
-{"success": false, "error": {"code": "ACCOUNT_LOCKED", "message": "Account is locked"}} (base_client.py:26)
