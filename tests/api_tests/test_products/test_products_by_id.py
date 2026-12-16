@@ -3,7 +3,8 @@ from typing import Any
 import allure
 from requests import Response
 
-from src.api import BaseClient
+from config.environments import get_standard_user
+from src.api import BaseClient, UserClient
 
 
 def _request_label(response: Response) -> str:
@@ -60,6 +61,19 @@ def _assert_product_record(product: dict[str, Any]) -> None:
         )
 
 
+def _assert_same_data(response: Response, baseline: dict[str, Any]) -> None:
+    """Assert a 200 success response carrying the same data as the baseline."""
+    _assert_status(response, 200)
+    payload = response.json()
+    assert payload["success"] is True, (
+        f"{_request_label(response)} returned success = {payload['success']!r}"
+    )
+    assert payload["data"] == baseline, (
+        f"{_request_label(response)} returned different product data than the "
+        f"anonymous request"
+    )
+
+
 @allure.id("PID-001")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.CRITICAL)
@@ -112,3 +126,90 @@ def test_active_product_by_id_returns_complete_record(
         assert product["description"] == known_active_product["description"], (
             f"{_request_label(response)} returned a truncated or altered description"
         )
+
+
+@allure.id("PID-002")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title(
+    "The by-id product detail is public — authentication is neither required nor "
+    "inspected"
+)
+def test_product_detail_by_id_ignores_authentication_credentials(
+    base_client: BaseClient,
+    standard_user_client: UserClient,
+    admin_user_client: UserClient,
+    known_active_product: dict[str, Any],
+):
+    """GET /api/products/id/:id serves the product identically whether the caller
+    is anonymous or presents valid or garbage credentials: no Authorization
+    header, a standard user’s access token, the admin’s access token, a malformed
+    Bearer token, and the standard account’s Basic credentials all return HTTP 200
+    with the same product data. The endpoint never rejects a request over its
+    credentials (contrast the admin-only routes).
+
+    Trace: FRD 11.2 (Auth Required: No); API doc “Public Endpoints”.
+
+    Preconditions: an active product with a known id N is available (setup:
+    GET /api/products); standard-user and admin clients are authenticated; the
+    standard account’s Basic credentials come from the environment.
+    """
+    standard_user = get_standard_user()
+    product_id = known_active_product["id"]
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id} with no Authorization header and "
+        "record data as D"
+    ):
+        response = base_client.get(f"/api/products/id/{product_id}")
+        _assert_status(response, 200)
+        payload = response.json()
+        assert payload["success"] is True, (
+            f"{_request_label(response)} returned success = {payload['success']!r}"
+        )
+        baseline = payload["data"]
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id} with Authorization: Bearer "
+        "<standard user access token>"
+    ):
+        response = base_client.get(
+            f"/api/products/id/{product_id}",
+            headers={
+                "Authorization": (
+                    f"Bearer {standard_user_client.user_session.access_token}"
+                )
+            },
+        )
+        _assert_same_data(response, baseline)
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id} with Authorization: Bearer "
+        "<admin access token>"
+    ):
+        response = base_client.get(
+            f"/api/products/id/{product_id}",
+            headers={
+                "Authorization": f"Bearer {admin_user_client.user_session.access_token}"
+            },
+        )
+        _assert_same_data(response, baseline)
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id} with Authorization: Bearer not.a.jwt"
+    ):
+        response = base_client.get(
+            f"/api/products/id/{product_id}",
+            headers={"Authorization": "Bearer not.a.jwt"},
+        )
+        _assert_same_data(response, baseline)
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id} with Authorization: Basic "
+        "<standard account credentials>"
+    ):
+        response = base_client.get(
+            f"/api/products/id/{product_id}",
+            auth=(standard_user.username, standard_user.password),
+        )
+        _assert_same_data(response, baseline)
