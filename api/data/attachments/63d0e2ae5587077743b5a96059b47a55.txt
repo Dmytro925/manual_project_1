@@ -1,3 +1,0 @@
-2026-12-16 11:58:57 [    INFO]: GET https://e-shop.dev.aqa-lab.space/api/products/no-such-product-xyz-12345 -> 404 (base_client.py:20)
-2026-12-16 11:58:57 [    INFO]: Response body:
-{"success": false, "error": {"code": "NOT_FOUND", "message": "Product not found"}} (base_client.py:26)

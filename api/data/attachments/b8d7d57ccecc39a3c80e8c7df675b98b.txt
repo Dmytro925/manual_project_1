@@ -1,3 +1,0 @@
-2026-12-16 11:58:42 [    INFO]: POST https://e-shop.dev.aqa-lab.space/api/auth/login -> 200 (base_client.py:20)
-2026-12-16 11:58:42 [    INFO]: Response body:
-{"success": true, "data": {"accessToken": "****", "user": {"id": 1, "username": "standard_user", "userType": "standard"}}} (base_client.py:26)

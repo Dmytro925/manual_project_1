@@ -1,3 +1,0 @@
-2026-12-16 11:58:44 [    INFO]: POST https://e-shop.dev.aqa-lab.space/api/auth/login -> 401 (base_client.py:20)
-2026-12-16 11:58:44 [    INFO]: Response body:
-{"success": false, "error": {"code": "INVALID_CREDENTIALS", "message": "Invalid username or password"}} (base_client.py:26)

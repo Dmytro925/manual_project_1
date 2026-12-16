@@ -1,0 +1,12 @@
+2026-12-16 12:26:47 [    INFO]: GET https://e-shop.dev.aqa-lab.space/api/products/ -> 404 (base_client.py:20)
+2026-12-16 12:26:47 [    INFO]: Response body:
+404 Not Found (base_client.py:26)
+2026-12-16 12:26:47 [    INFO]: PUT https://e-shop.dev.aqa-lab.space/api/products -> 404 (base_client.py:20)
+2026-12-16 12:26:47 [    INFO]: Response body:
+404 Not Found (base_client.py:26)
+2026-12-16 12:26:47 [    INFO]: DELETE https://e-shop.dev.aqa-lab.space/api/products -> 404 (base_client.py:20)
+2026-12-16 12:26:47 [    INFO]: Response body:
+404 Not Found (base_client.py:26)
+2026-12-16 12:26:47 [    INFO]: POST https://e-shop.dev.aqa-lab.space/api/products -> 401 (base_client.py:20)
+2026-12-16 12:26:47 [    INFO]: Response body:
+{"success": false, "error": {"code": "UNAUTHORIZED", "message": "Missing authentication"}} (base_client.py:26)

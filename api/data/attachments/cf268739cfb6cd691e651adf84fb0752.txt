@@ -1,0 +1,9 @@
+2026-12-16 12:26:41 [    INFO]: POST https://e-shop.dev.aqa-lab.space/api/auth/signup -> 201 (base_client.py:20)
+2026-12-16 12:26:41 [    INFO]: Response body:
+{"success": true, "data": {"accessToken": "****", "user": {"id": 36, "username": "qa631acfa58e2f4", "userType": "standard", "email": "****", "phone": "380501234567"}}} (base_client.py:26)
+2026-12-16 12:26:41 [    INFO]: POST https://e-shop.dev.aqa-lab.space/api/auth/login -> 200 (base_client.py:20)
+2026-12-16 12:26:41 [    INFO]: Response body:
+{"success": true, "data": {"accessToken": "****", "user": {"id": 36, "username": "qa631acfa58e2f4", "userType": "standard", "email": "****", "phone": "380501234567"}}} (base_client.py:26)
+2026-12-16 12:26:42 [    INFO]: POST https://e-shop.dev.aqa-lab.space/api/auth/login -> 200 (base_client.py:20)
+2026-12-16 12:26:42 [    INFO]: Response body:
+{"success": true, "data": {"accessToken": "****", "user": {"id": 36, "username": "qa631acfa58e2f4", "userType": "standard", "email": "****", "phone": "380501234567"}}} (base_client.py:26)
