@@ -1,0 +1,15 @@
+2026-12-16 11:27:12 [    INFO]: POST https://qademo.com/api/auth/login -> 200 (base_client.py:20)
+2026-12-16 11:27:12 [    INFO]: Response body:
+{"success": true, "data": {"accessToken": "****", "user": {"id": 3, "username": "admin_user", "userType": "admin"}}} (base_client.py:26)
+2026-12-16 11:27:13 [    INFO]: POST https://qademo.com/api/products -> 201 (base_client.py:20)
+2026-12-16 11:27:13 [    INFO]: Response body:
+{"success": true, "data": {"id": 394, "slug": "disposable-product-3555498445be4ecc93ba3ddd00c1a17c"}} (base_client.py:26)
+2026-12-16 11:27:14 [    INFO]: PATCH https://qademo.com/api/products/394 -> 200 (base_client.py:20)
+2026-12-16 11:27:14 [    INFO]: Response body:
+{"success": true, "data": {"id": 394, "updated": true}} (base_client.py:26)
+2026-12-16 11:27:14 [    INFO]: GET https://qademo.com/api/products/disposable-product-3555498445be4ecc93ba3ddd00c1a17c -> 404 (base_client.py:20)
+2026-12-16 11:27:14 [    INFO]: Response body:
+{"success": false, "error": {"code": "NOT_FOUND", "message": "Product not found"}} (base_client.py:26)
+2026-12-16 11:27:15 [    INFO]: POST https://qademo.com/api/admin/products/bulk-delete -> 200 (base_client.py:20)
+2026-12-16 11:27:15 [    INFO]: Response body:
+{"success": true, "data": {"requested": 1, "deleted": 1, "deactivated": 0, "notFound": 0, "hasMore": false}} (base_client.py:26)

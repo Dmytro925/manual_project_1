@@ -1,0 +1,1 @@
+{"id":"41631e2d7f5e95f66d75ba2598ff9bb5.d41d8cd98f00b204e9800998ecf8427e","fullName":"tests.api_tests.test_products.test_products_by_slug#test_unregistered_slug_returns_product_not_found","name":"Slugs that name no active product are answered with the product-not-found error","status":"passed","testResultsByEnv":{"default":"29ab3f3f9bdd649abb6d39a2e2121c5d"}}
