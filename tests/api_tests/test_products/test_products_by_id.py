@@ -95,6 +95,27 @@ def _assert_product_not_found(response: Response) -> None:
     )
 
 
+def _assert_invalid_product_id(response: Response) -> None:
+    """Assert the JSON invalid-product-id validation contract."""
+    _assert_status(response, 400)
+    _assert_json_content_type(response)
+
+    payload = response.json()
+    assert payload["success"] is False, (
+        f"{_request_label(response)} returned success = {payload['success']!r}"
+    )
+    assert payload["error"]["code"] == "VALIDATION_ERROR", (
+        f"{_request_label(response)} returned error.code = {payload['error']['code']!r}"
+    )
+    assert payload["error"]["message"] == "Invalid product ID", (
+        f"{_request_label(response)} returned error.message = "
+        f"{payload['error']['message']!r}"
+    )
+    assert "data" not in payload, (
+        f"{_request_label(response)} returned a data key for an invalid id"
+    )
+
+
 @allure.id("PID-001")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.CRITICAL)
@@ -262,3 +283,43 @@ def test_unregistered_id_returns_product_not_found(base_client: BaseClient):
     ):
         response = base_client.get("/api/products/id/1")
         _assert_product_not_found(response)
+
+
+@allure.id("PID-004")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title(
+    "Id values with no leading digit, zero, and negatives are rejected by id validation"
+)
+def test_invalid_product_id_returns_validation_error(base_client: BaseClient):
+    """The by-id route validates the :id segment before lookup: a segment that
+    starts with no digit at all (abc, null, Infinity, NaN, whitespace only), as
+    well as the numeric values zero and negative integers, never reaches the
+    product lookup — each is refused with HTTP 400 and the JSON invalid-id error.
+
+    Trace: FR-ERR-001 (validation error response); API doc error codes table
+    (VALIDATION_ERROR).
+
+    Preconditions: None (public endpoint; every segment below names no product
+    regardless).
+    """
+    with allure.step("Send GET /api/products/id/abc"):
+        _assert_invalid_product_id(base_client.get("/api/products/id/abc"))
+
+    with allure.step("Send GET /api/products/id/null"):
+        _assert_invalid_product_id(base_client.get("/api/products/id/null"))
+
+    with allure.step("Send GET /api/products/id/Infinity"):
+        _assert_invalid_product_id(base_client.get("/api/products/id/Infinity"))
+
+    with allure.step("Send GET /api/products/id/NaN"):
+        _assert_invalid_product_id(base_client.get("/api/products/id/NaN"))
+
+    with allure.step("Send GET /api/products/id/%20%20 (whitespace-only segment)"):
+        _assert_invalid_product_id(base_client.get("/api/products/id/%20%20"))
+
+    with allure.step("Send GET /api/products/id/0"):
+        _assert_invalid_product_id(base_client.get("/api/products/id/0"))
+
+    with allure.step("Send GET /api/products/id/-1"):
+        _assert_invalid_product_id(base_client.get("/api/products/id/-1"))
