@@ -5,6 +5,7 @@ from requests import Response
 
 from config.environments import get_standard_user
 from src.api import BaseClient, UserClient
+from tests.api_tests.conftest import DisposableProduct
 
 
 def _request_label(response: Response) -> str:
@@ -417,3 +418,35 @@ def test_decorated_product_id_does_not_resolve_product(
             base_client.get(f"/api/products/id/%20{product_id}"),
             expected_message=None,
         )
+
+
+@allure.id("PID-006")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title("A deactivated product is no longer served by id")
+def test_deactivated_product_is_not_served_by_id(
+    base_client: BaseClient,
+    disposable_deactivated_product: DisposableProduct,
+):
+    """The by-id detail endpoint serves only active products:
+    a product that exists in the store but was deactivated by an admin is answered —
+    by its still-known id — exactly like an id that never existed:
+    the JSON product-not-found error.
+
+    Trace: FR-ADM-012 (inactive products not shown in the catalog),
+    FR-ADM-016 (public endpoints no longer serve deactivated products).
+
+    Preconditions: A disposable inactive product P exists with recorded id IP,
+    built as admin: login as admin_user with the date-based password $Admin<DDMMYYYY
+    of the current date> (POST /api/auth/login);
+    POST /api/products with a unique name ({name: "<unique>", price, stock, isActive: true}) →
+    HTTP 201, data carries exactly id and slug — record the id as IP;
+    then PATCH /api/products/<IP> with {isActive: false} → HTTP 200, data.updated = true.
+
+    Cleanup: remove P with POST /api/admin/products/bulk-delete {ids: [<IP>]}.
+    """
+    product_id = disposable_deactivated_product.id
+
+    with allure.step("Send GET /api/products/id/<IP> with no Authorization header"):
+        response = base_client.get(f"/api/products/id/{product_id}")
+        _assert_product_not_found(response)
