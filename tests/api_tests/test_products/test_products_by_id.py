@@ -95,7 +95,9 @@ def _assert_product_not_found(response: Response) -> None:
     )
 
 
-def _assert_invalid_product_id(response: Response) -> None:
+def _assert_invalid_product_id(
+    response: Response, expected_message: str | None = "Invalid product ID"
+) -> None:
     """Assert the JSON invalid-product-id validation contract."""
     _assert_status(response, 400)
     _assert_json_content_type(response)
@@ -107,10 +109,15 @@ def _assert_invalid_product_id(response: Response) -> None:
     assert payload["error"]["code"] == "VALIDATION_ERROR", (
         f"{_request_label(response)} returned error.code = {payload['error']['code']!r}"
     )
-    assert payload["error"]["message"] == "Invalid product ID", (
-        f"{_request_label(response)} returned error.message = "
-        f"{payload['error']['message']!r}"
+    message = payload["error"]["message"]
+    assert isinstance(message, str) and message, (
+        f"{_request_label(response)} returned error.message = {message!r}"
     )
+    if expected_message is not None:
+        assert message == expected_message, (
+            f"{_request_label(response)} returned error.message = {message!r}, "
+            f"expected {expected_message!r}"
+        )
     assert "data" not in payload, (
         f"{_request_label(response)} returned a data key for an invalid id"
     )
@@ -323,3 +330,90 @@ def test_invalid_product_id_returns_validation_error(base_client: BaseClient):
 
     with allure.step("Send GET /api/products/id/-1"):
         _assert_invalid_product_id(base_client.get("/api/products/id/-1"))
+
+
+@allure.id("PID-005")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title(
+    "Id segments with junk suffixes, decimals, or sign decoration are refused, not "
+    "resolved to the product"
+)
+@allure.issue(
+    "https://github.com/Dmytro925/manual_project_1/issues/57",
+    "BUG #57: by-id detail accepts decorated id segments",
+)
+def test_decorated_product_id_does_not_resolve_product(
+    base_client: BaseClient,
+    known_active_product: dict[str, Any],
+):
+    """The :id segment of GET /api/products/id/:id is an exact positive-integer id:
+    a real product id decorated with a letter suffix, a decimal fraction, a leading
+    zero, a leading plus, or surrounding whitespace does not resolve to that
+    product — each such variant is refused with the JSON validation error and never
+    returns the product record.
+
+    Trace: API doc “Get Product by ID” (the documented contract is an exact
+    positive-integer id).
+
+    Preconditions: an active product with a known id N is available (setup:
+    GET /api/products).
+    """
+    product_id = known_active_product["id"]
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id} (the exact id — baseline proving "
+        f"{product_id} is a live active product)"
+    ):
+        response = base_client.get(f"/api/products/id/{product_id}")
+        _assert_status(response, 200)
+        payload = response.json()
+        assert payload["success"] is True, (
+            f"{_request_label(response)} returned success = {payload['success']!r}"
+        )
+        assert payload["data"]["id"] == product_id, (
+            f"{_request_label(response)} returned id {payload['data']['id']!r}, "
+            f"expected {product_id!r}"
+        )
+
+    with allure.step(f"Send GET /api/products/id/{product_id}abc (letter suffix)"):
+        _assert_invalid_product_id(
+            base_client.get(f"/api/products/id/{product_id}abc"),
+            expected_message=None,
+        )
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id}.5 (decimal fraction suffix)"
+    ):
+        _assert_invalid_product_id(
+            base_client.get(f"/api/products/id/{product_id}.5"),
+            expected_message=None,
+        )
+
+    with allure.step(f"Send GET /api/products/id/0{product_id} (leading zero)"):
+        _assert_invalid_product_id(
+            base_client.get(f"/api/products/id/0{product_id}"),
+            expected_message=None,
+        )
+
+    with allure.step(f"Send GET /api/products/id/+{product_id} (leading plus sign)"):
+        _assert_invalid_product_id(
+            base_client.get(f"/api/products/id/+{product_id}"),
+            expected_message=None,
+        )
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id}%20 (trailing encoded space)"
+    ):
+        _assert_invalid_product_id(
+            base_client.get(f"/api/products/id/{product_id}%20"),
+            expected_message=None,
+        )
+
+    with allure.step(
+        f"Send GET /api/products/id/%20{product_id} (leading encoded space)"
+    ):
+        _assert_invalid_product_id(
+            base_client.get(f"/api/products/id/%20{product_id}"),
+            expected_message=None,
+        )
