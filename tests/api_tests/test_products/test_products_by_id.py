@@ -74,6 +74,27 @@ def _assert_same_data(response: Response, baseline: dict[str, Any]) -> None:
     )
 
 
+def _assert_product_not_found(response: Response) -> None:
+    """Assert the JSON product-not-found contract for an unknown id."""
+    _assert_status(response, 404)
+    _assert_json_content_type(response)
+
+    payload = response.json()
+    assert payload["success"] is False, (
+        f"{_request_label(response)} returned success = {payload['success']!r}"
+    )
+    assert payload["error"]["code"] == "NOT_FOUND", (
+        f"{_request_label(response)} returned error.code = {payload['error']['code']!r}"
+    )
+    assert payload["error"]["message"] == "Product not found", (
+        f"{_request_label(response)} returned error.message = "
+        f"{payload['error']['message']!r}"
+    )
+    assert "data" not in payload, (
+        f"{_request_label(response)} returned a data key for an unknown id"
+    )
+
+
 @allure.id("PID-001")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.CRITICAL)
@@ -213,3 +234,31 @@ def test_product_detail_by_id_ignores_authentication_credentials(
             auth=(standard_user.username, standard_user.password),
         )
         _assert_same_data(response, baseline)
+
+
+@allure.id("PID-003")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title("Ids of no active product are answered with the product-not-found error")
+def test_unregistered_id_returns_product_not_found(base_client: BaseClient):
+    """A positive-integer id that no active product carries — one far above the current id range,
+    and one the store never had (or no longer has) — is refused with HTTP 404
+    and the documented JSON not-found contract naming the product;
+    no product data is returned.
+
+    Trace: FR-PROD-011 (invalid product identifier → not found, by analogy with the slug route),
+    FR-ERR-004; API doc “Get Product by ID” and HTTP status table (404).
+
+    Preconditions: None (public endpoint; no product currently uses either id below).
+    """
+    with allure.step(
+        "Send GET /api/products/id/999999999 (far beyond the current id range) with no Authorization header"
+    ):
+        response = base_client.get("/api/products/id/999999999")
+        _assert_product_not_found(response)
+
+    with allure.step(
+        "Send GET /api/products/id/1 (a small id, as in the API doc example)"
+    ):
+        response = base_client.get("/api/products/id/1")
+        _assert_product_not_found(response)
