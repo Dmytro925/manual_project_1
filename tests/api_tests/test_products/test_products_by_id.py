@@ -96,6 +96,27 @@ def _assert_product_not_found(response: Response) -> None:
     )
 
 
+def _assert_unmatched_route_not_found(response: Response) -> None:
+    """Assert the JSON not-found envelope for an unmatched by-id route."""
+    _assert_status(response, 404)
+    _assert_json_content_type(response)
+
+    payload = response.json()
+    assert payload["success"] is False, (
+        f"{_request_label(response)} returned success = {payload['success']!r}"
+    )
+    assert payload["error"]["code"] == "NOT_FOUND", (
+        f"{_request_label(response)} returned error.code = {payload['error']['code']!r}"
+    )
+    message = payload["error"]["message"]
+    assert isinstance(message, str) and message, (
+        f"{_request_label(response)} returned error.message = {message!r}"
+    )
+    assert "data" not in payload, (
+        f"{_request_label(response)} returned a product record for an unmatched route"
+    )
+
+
 def _assert_invalid_product_id(
     response: Response, expected_message: str | None = "Invalid product ID"
 ) -> None:
@@ -510,3 +531,92 @@ def test_product_detail_by_id_ignores_query_parameters(
             params={"isActive": "false"},
         )
         _assert_same_data(response, baseline)
+
+
+@allure.id("PID-008")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title("Only GET /api/products/id/<id> matches the by-id route")
+@allure.issue(
+    "https://github.com/Dmytro925/manual_project_1/issues/58",
+    "BUG #58: unmatched by-id routes return plain-text 404",
+)
+def test_only_get_matches_product_detail_by_id_route(
+    base_client: BaseClient,
+    known_active_product: dict[str, Any],
+):
+    """The by-id path serves the product only under GET with exactly the two path
+    segments after /api: the path with no id (bare /api/products/id, with or
+    without trailing slash), a double slash before the id, a trailing slash after
+    the id, an extra path segment, and the full path with PUT, POST, PATCH, or
+    DELETE are each answered with HTTP 404 carrying the documented JSON error
+    envelope, and never return a product record. Unlike PATCH/DELETE
+    /api/products/<segment>, which reach the admin routes and answer 401, the
+    three-segment by-id path is not shadowed by any admin route: verbs there
+    answer 404, not 401.
+
+    Trace: API doc HTTP status table (404); FR-ERR-004.
+
+    Preconditions: an active product with a known id N is available (setup:
+    GET /api/products).
+    """
+    product_id = known_active_product["id"]
+
+    with allure.step("Send GET /api/products/id (no id segment)"):
+        _assert_unmatched_route_not_found(base_client.get("/api/products/id"))
+
+    with allure.step("Send GET /api/products/id/ (bare path with trailing slash)"):
+        _assert_unmatched_route_not_found(base_client.get("/api/products/id/"))
+
+    with allure.step(
+        f"Send GET /api/products/id//{product_id} (double slash before the id)"
+    ):
+        _assert_unmatched_route_not_found(
+            base_client.get(f"/api/products/id//{product_id}")
+        )
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id}/ (trailing slash after the id)"
+    ):
+        _assert_unmatched_route_not_found(
+            base_client.get(f"/api/products/id/{product_id}/")
+        )
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id}/extra (an extra path segment "
+        "after the id)"
+    ):
+        _assert_unmatched_route_not_found(
+            base_client.get(f"/api/products/id/{product_id}/extra")
+        )
+
+    with allure.step(
+        f"Send PUT /api/products/id/{product_id} with an empty JSON body and no "
+        "Authorization header"
+    ):
+        _assert_unmatched_route_not_found(
+            base_client.put(f"/api/products/id/{product_id}", json={})
+        )
+
+    with allure.step(
+        "Send POST /api/products/id with an empty body and no Authorization header"
+    ):
+        _assert_unmatched_route_not_found(base_client.post("/api/products/id"))
+
+    with allure.step(
+        f"Send PATCH /api/products/id/{product_id} with "
+        '{"isActive": false} and no Authorization header'
+    ):
+        _assert_unmatched_route_not_found(
+            base_client.patch(
+                f"/api/products/id/{product_id}",
+                json={"isActive": False},
+            )
+        )
+
+    with allure.step(
+        f"Send DELETE /api/products/id/{product_id} with no Authorization header"
+    ):
+        _assert_unmatched_route_not_found(
+            base_client.delete(f"/api/products/id/{product_id}")
+        )
