@@ -450,3 +450,63 @@ def test_deactivated_product_is_not_served_by_id(
     with allure.step("Send GET /api/products/id/<IP> with no Authorization header"):
         response = base_client.get(f"/api/products/id/{product_id}")
         _assert_product_not_found(response)
+
+
+@allure.id("PID-007")
+@allure.feature("Products")
+@allure.severity(allure.severity_level.NORMAL)
+@allure.title("The by-id product detail ignores query parameters")
+def test_product_detail_by_id_ignores_query_parameters(
+    base_client: BaseClient,
+    known_active_product: dict[str, Any],
+):
+    """GET /api/products/id/:id returns the same product record regardless of the
+    query string: pagination, filtering, sorting, an isActive override, and
+    completely unknown parameters are accepted but have no effect — the exact same
+    product data comes back every time. The endpoint exposes no parameter contract.
+
+    Trace: API doc “Get Product by ID” (no query parameters documented).
+
+    Preconditions: an active product with a known id N is available (setup:
+    GET /api/products).
+    """
+    product_id = known_active_product["id"]
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id} with no query parameters and "
+        "record data as D"
+    ):
+        response = base_client.get(f"/api/products/id/{product_id}")
+        _assert_status(response, 200)
+        payload = response.json()
+        assert payload["success"] is True, (
+            f"{_request_label(response)} returned success = {payload['success']!r}"
+        )
+        baseline = payload["data"]
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id}?foo=bar&page=99&limit=1 "
+        "(unknown and paging parameters)"
+    ):
+        response = base_client.get(
+            f"/api/products/id/{product_id}",
+            params={"foo": "bar", "page": 99, "limit": 1},
+        )
+        _assert_same_data(response, baseline)
+
+    with allure.step(
+        f"Send GET /api/products/id/{product_id}?name=Wireless&sortBy=price&"
+        "direction=asc (parameters the admin product list accepts)"
+    ):
+        response = base_client.get(
+            f"/api/products/id/{product_id}",
+            params={"name": "Wireless", "sortBy": "price", "direction": "asc"},
+        )
+        _assert_same_data(response, baseline)
+
+    with allure.step(f"Send GET /api/products/id/{product_id}?isActive=false"):
+        response = base_client.get(
+            f"/api/products/id/{product_id}",
+            params={"isActive": "false"},
+        )
+        _assert_same_data(response, baseline)
