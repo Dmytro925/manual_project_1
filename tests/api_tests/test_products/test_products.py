@@ -1,6 +1,7 @@
 from typing import Any
 
 import allure
+import pytest
 from requests import Response
 
 from config.environments import get_standard_user
@@ -294,12 +295,20 @@ def test_catalog_excludes_inactive_products(
         )
 
 
+@pytest.mark.parametrize(
+    "variant",
+    ["trailing-slash", "put", "delete"],
+    ids=["trailing-slash", "put", "delete"],
+)
 @allure.id("PROD-005")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
-@allure.title("Requests that do not match GET /api/products never return the catalog")
+@allure.title(
+    "Requests that do not match GET /api/products never return the catalog ({variant})"
+)
 def test_requests_which_never_return_the_catalog(
     base_client: BaseClient,
+    variant: str,
 ):
     """Only the exact GET /api/products request serves the catalog. The same
     path with a trailing slash, and the path with PUT or DELETE, are answered by
@@ -314,14 +323,15 @@ def test_requests_which_never_return_the_catalog(
 
     Preconditions: None.
     """
-    with allure.step("Send GET /api/products/ (trailing slash)"):
-        _assert_route_not_found(base_client.get("/api/products/"))
+    routes = {
+        "trailing-slash": ("GET", "/api/products/"),
+        "put": ("PUT", "/api/products"),
+        "delete": ("DELETE", "/api/products"),
+    }
+    method, path = routes[variant]
 
-    with allure.step("Send PUT /api/products"):
-        _assert_route_not_found(base_client.put("/api/products"))
-
-    with allure.step("Send DELETE /api/products"):
-        _assert_route_not_found(base_client.delete("/api/products"))
+    with allure.step(f"Send {method} {path}"):
+        _assert_route_not_found(base_client.request(method, path))
 
     with allure.step(
         "(corroboration) Send POST /api/products with no body and no "
