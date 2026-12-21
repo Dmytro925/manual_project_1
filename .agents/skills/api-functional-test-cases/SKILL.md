@@ -49,5 +49,5 @@ Category: API / Functional / [Admin /] <Module> / <Positive|Negative>
 
 ## Spec sources
 
-- `https://raw.githubusercontent.com/Mani-QA/ecommerce/main/docs/REST-API-DOCUMENTATION.md` — request/response contract, endpoints, error tables.
-- `https://raw.githubusercontent.com/Mani-QA/ecommerce/main/docs/FRD-QADemo.md` — functional requirements (`FR-xxx`), user roles, validation rules.
+- `https://raw.githubusercontent.com/basterboy/ecommerce/main/docs/REST-API-DOCUMENTATION.md` — request/response contract, endpoints, error tables.
+- `https://raw.githubusercontent.com/basterboy/ecommerce/main/docs/FRD-QADemo.md` — functional requirements (`FR-xxx`), user roles, validation rules.
