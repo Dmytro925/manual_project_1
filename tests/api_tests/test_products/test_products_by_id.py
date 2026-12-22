@@ -346,12 +346,31 @@ def test_invalid_product_id_returns_validation_error(
         _assert_invalid_product_id(base_client.get(f"/api/products/id/{variant}"))
 
 
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "letter-suffix",
+        "decimal-fraction",
+        "leading-zero",
+        "leading-plus",
+        "trailing-space",
+        "leading-space",
+    ],
+    ids=[
+        "letter-suffix",
+        "decimal-fraction",
+        "leading-zero",
+        "leading-plus",
+        "trailing-space",
+        "leading-space",
+    ],
+)
 @allure.id("PID-005")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
 @allure.title(
     "Id segments with junk suffixes, decimals, or sign decoration are refused, not "
-    "resolved to the product"
+    "resolved to the product ({variant})"
 )
 @allure.issue(
     "https://github.com/Dmytro925/manual_project_1/issues/57",
@@ -360,6 +379,7 @@ def test_invalid_product_id_returns_validation_error(
 def test_decorated_product_id_does_not_resolve_product(
     base_client: BaseClient,
     known_active_product: dict[str, Any],
+    variant: str,
 ):
     """The :id segment of GET /api/products/id/:id is an exact positive-integer id:
     a real product id decorated with a letter suffix, a decimal fraction, a leading
@@ -374,6 +394,15 @@ def test_decorated_product_id_does_not_resolve_product(
     GET /api/products).
     """
     product_id = known_active_product["id"]
+    segments = {
+        "letter-suffix": f"{product_id}abc",
+        "decimal-fraction": f"{product_id}.5",
+        "leading-zero": f"0{product_id}",
+        "leading-plus": f"+{product_id}",
+        "trailing-space": f"{product_id}%20",
+        "leading-space": f"%20{product_id}",
+    }
+    segment = segments[variant]
 
     with allure.step(
         f"Send GET /api/products/id/{product_id} (the exact id — baseline proving "
@@ -390,45 +419,9 @@ def test_decorated_product_id_does_not_resolve_product(
             f"expected {product_id!r}"
         )
 
-    with allure.step(f"Send GET /api/products/id/{product_id}abc (letter suffix)"):
+    with allure.step(f"Send GET /api/products/id/{segment}"):
         _assert_invalid_product_id(
-            base_client.get(f"/api/products/id/{product_id}abc"),
-            expected_message=None,
-        )
-
-    with allure.step(
-        f"Send GET /api/products/id/{product_id}.5 (decimal fraction suffix)"
-    ):
-        _assert_invalid_product_id(
-            base_client.get(f"/api/products/id/{product_id}.5"),
-            expected_message=None,
-        )
-
-    with allure.step(f"Send GET /api/products/id/0{product_id} (leading zero)"):
-        _assert_invalid_product_id(
-            base_client.get(f"/api/products/id/0{product_id}"),
-            expected_message=None,
-        )
-
-    with allure.step(f"Send GET /api/products/id/+{product_id} (leading plus sign)"):
-        _assert_invalid_product_id(
-            base_client.get(f"/api/products/id/+{product_id}"),
-            expected_message=None,
-        )
-
-    with allure.step(
-        f"Send GET /api/products/id/{product_id}%20 (trailing encoded space)"
-    ):
-        _assert_invalid_product_id(
-            base_client.get(f"/api/products/id/{product_id}%20"),
-            expected_message=None,
-        )
-
-    with allure.step(
-        f"Send GET /api/products/id/%20{product_id} (leading encoded space)"
-    ):
-        _assert_invalid_product_id(
-            base_client.get(f"/api/products/id/%20{product_id}"),
+            base_client.get(f"/api/products/id/{segment}"),
             expected_message=None,
         )
 
