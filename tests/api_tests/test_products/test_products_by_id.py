@@ -1,6 +1,7 @@
 from typing import Any
 
 import allure
+import pytest
 from requests import Response
 
 from config.environments import get_standard_user
@@ -314,13 +315,22 @@ def test_unregistered_id_returns_product_not_found(base_client: BaseClient):
         _assert_product_not_found(response)
 
 
+@pytest.mark.parametrize(
+    "variant",
+    ["abc", "null", "Infinity", "NaN", "%20%20", "0", "-1"],
+    ids=["abc", "null", "Infinity", "NaN", "whitespace-only", "0", "-1"],
+)
 @allure.id("PID-004")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
 @allure.title(
-    "Id values with no leading digit, zero, and negatives are rejected by id validation"
+    "Id values with no leading digit, zero, and negatives are rejected by id validation "
+    "({variant})"
 )
-def test_invalid_product_id_returns_validation_error(base_client: BaseClient):
+def test_invalid_product_id_returns_validation_error(
+    base_client: BaseClient,
+    variant: str,
+):
     """The by-id route validates the :id segment before lookup: a segment that
     starts with no digit at all (abc, null, Infinity, NaN, whitespace only), as
     well as the numeric values zero and negative integers, never reaches the
@@ -332,34 +342,35 @@ def test_invalid_product_id_returns_validation_error(base_client: BaseClient):
     Preconditions: None (public endpoint; every segment below names no product
     regardless).
     """
-    with allure.step("Send GET /api/products/id/abc"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/abc"))
-
-    with allure.step("Send GET /api/products/id/null"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/null"))
-
-    with allure.step("Send GET /api/products/id/Infinity"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/Infinity"))
-
-    with allure.step("Send GET /api/products/id/NaN"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/NaN"))
-
-    with allure.step("Send GET /api/products/id/%20%20 (whitespace-only segment)"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/%20%20"))
-
-    with allure.step("Send GET /api/products/id/0"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/0"))
-
-    with allure.step("Send GET /api/products/id/-1"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/-1"))
+    with allure.step(f"Send GET /api/products/id/{variant}"):
+        _assert_invalid_product_id(base_client.get(f"/api/products/id/{variant}"))
 
 
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "letter-suffix",
+        "decimal-fraction",
+        "leading-zero",
+        "leading-plus",
+        "trailing-space",
+        "leading-space",
+    ],
+    ids=[
+        "letter-suffix",
+        "decimal-fraction",
+        "leading-zero",
+        "leading-plus",
+        "trailing-space",
+        "leading-space",
+    ],
+)
 @allure.id("PID-005")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
 @allure.title(
     "Id segments with junk suffixes, decimals, or sign decoration are refused, not "
-    "resolved to the product"
+    "resolved to the product ({variant})"
 )
 @allure.issue(
     "https://github.com/Dmytro925/manual_project_1/issues/57",
@@ -368,6 +379,7 @@ def test_invalid_product_id_returns_validation_error(base_client: BaseClient):
 def test_decorated_product_id_does_not_resolve_product(
     base_client: BaseClient,
     known_active_product: dict[str, Any],
+    variant: str,
 ):
     """The :id segment of GET /api/products/id/:id is an exact positive-integer id:
     a real product id decorated with a letter suffix, a decimal fraction, a leading
@@ -382,6 +394,15 @@ def test_decorated_product_id_does_not_resolve_product(
     GET /api/products).
     """
     product_id = known_active_product["id"]
+    segments = {
+        "letter-suffix": f"{product_id}abc",
+        "decimal-fraction": f"{product_id}.5",
+        "leading-zero": f"0{product_id}",
+        "leading-plus": f"+{product_id}",
+        "trailing-space": f"{product_id}%20",
+        "leading-space": f"%20{product_id}",
+    }
+    segment = segments[variant]
 
     with allure.step(
         f"Send GET /api/products/id/{product_id} (the exact id — baseline proving "
@@ -398,45 +419,9 @@ def test_decorated_product_id_does_not_resolve_product(
             f"expected {product_id!r}"
         )
 
-    with allure.step(f"Send GET /api/products/id/{product_id}abc (letter suffix)"):
+    with allure.step(f"Send GET /api/products/id/{segment}"):
         _assert_invalid_product_id(
-            base_client.get(f"/api/products/id/{product_id}abc"),
-            expected_message=None,
-        )
-
-    with allure.step(
-        f"Send GET /api/products/id/{product_id}.5 (decimal fraction suffix)"
-    ):
-        _assert_invalid_product_id(
-            base_client.get(f"/api/products/id/{product_id}.5"),
-            expected_message=None,
-        )
-
-    with allure.step(f"Send GET /api/products/id/0{product_id} (leading zero)"):
-        _assert_invalid_product_id(
-            base_client.get(f"/api/products/id/0{product_id}"),
-            expected_message=None,
-        )
-
-    with allure.step(f"Send GET /api/products/id/+{product_id} (leading plus sign)"):
-        _assert_invalid_product_id(
-            base_client.get(f"/api/products/id/+{product_id}"),
-            expected_message=None,
-        )
-
-    with allure.step(
-        f"Send GET /api/products/id/{product_id}%20 (trailing encoded space)"
-    ):
-        _assert_invalid_product_id(
-            base_client.get(f"/api/products/id/{product_id}%20"),
-            expected_message=None,
-        )
-
-    with allure.step(
-        f"Send GET /api/products/id/%20{product_id} (leading encoded space)"
-    ):
-        _assert_invalid_product_id(
-            base_client.get(f"/api/products/id/%20{product_id}"),
+            base_client.get(f"/api/products/id/{segment}"),
             expected_message=None,
         )
 
@@ -533,10 +518,35 @@ def test_product_detail_by_id_ignores_query_parameters(
         _assert_same_data(response, baseline)
 
 
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "no-id",
+        "bare-trailing-slash",
+        "double-slash",
+        "id-trailing-slash",
+        "extra-segment",
+        "put",
+        "post",
+        "patch",
+        "delete",
+    ],
+    ids=[
+        "no-id",
+        "bare-trailing-slash",
+        "double-slash",
+        "id-trailing-slash",
+        "extra-segment",
+        "put",
+        "post",
+        "patch",
+        "delete",
+    ],
+)
 @allure.id("PID-008")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
-@allure.title("Only GET /api/products/id/<id> matches the by-id route")
+@allure.title("Only GET /api/products/id/<id> matches the by-id route ({variant})")
 @allure.issue(
     "https://github.com/Dmytro925/manual_project_1/issues/58",
     "BUG #58: unmatched by-id routes return plain-text 404",
@@ -544,6 +554,7 @@ def test_product_detail_by_id_ignores_query_parameters(
 def test_only_get_matches_product_detail_by_id_route(
     base_client: BaseClient,
     known_active_product: dict[str, Any],
+    variant: str,
 ):
     """The by-id path serves the product only under GET with exactly the two path
     segments after /api: the path with no id (bare /api/products/id, with or
@@ -561,62 +572,18 @@ def test_only_get_matches_product_detail_by_id_route(
     GET /api/products).
     """
     product_id = known_active_product["id"]
+    routes: dict[str, tuple[str, str, dict[str, object] | None]] = {
+        "no-id": ("GET", "/api/products/id", None),
+        "bare-trailing-slash": ("GET", "/api/products/id/", None),
+        "double-slash": ("GET", f"/api/products/id//{product_id}", None),
+        "id-trailing-slash": ("GET", f"/api/products/id/{product_id}/", None),
+        "extra-segment": ("GET", f"/api/products/id/{product_id}/extra", None),
+        "put": ("PUT", f"/api/products/id/{product_id}", {}),
+        "post": ("POST", "/api/products/id", None),
+        "patch": ("PATCH", f"/api/products/id/{product_id}", {"isActive": False}),
+        "delete": ("DELETE", f"/api/products/id/{product_id}", None),
+    }
+    method, path, body = routes[variant]
 
-    with allure.step("Send GET /api/products/id (no id segment)"):
-        _assert_unmatched_route_not_found(base_client.get("/api/products/id"))
-
-    with allure.step("Send GET /api/products/id/ (bare path with trailing slash)"):
-        _assert_unmatched_route_not_found(base_client.get("/api/products/id/"))
-
-    with allure.step(
-        f"Send GET /api/products/id//{product_id} (double slash before the id)"
-    ):
-        _assert_unmatched_route_not_found(
-            base_client.get(f"/api/products/id//{product_id}")
-        )
-
-    with allure.step(
-        f"Send GET /api/products/id/{product_id}/ (trailing slash after the id)"
-    ):
-        _assert_unmatched_route_not_found(
-            base_client.get(f"/api/products/id/{product_id}/")
-        )
-
-    with allure.step(
-        f"Send GET /api/products/id/{product_id}/extra (an extra path segment "
-        "after the id)"
-    ):
-        _assert_unmatched_route_not_found(
-            base_client.get(f"/api/products/id/{product_id}/extra")
-        )
-
-    with allure.step(
-        f"Send PUT /api/products/id/{product_id} with an empty JSON body and no "
-        "Authorization header"
-    ):
-        _assert_unmatched_route_not_found(
-            base_client.put(f"/api/products/id/{product_id}", json={})
-        )
-
-    with allure.step(
-        "Send POST /api/products/id with an empty body and no Authorization header"
-    ):
-        _assert_unmatched_route_not_found(base_client.post("/api/products/id"))
-
-    with allure.step(
-        f"Send PATCH /api/products/id/{product_id} with "
-        '{"isActive": false} and no Authorization header'
-    ):
-        _assert_unmatched_route_not_found(
-            base_client.patch(
-                f"/api/products/id/{product_id}",
-                json={"isActive": False},
-            )
-        )
-
-    with allure.step(
-        f"Send DELETE /api/products/id/{product_id} with no Authorization header"
-    ):
-        _assert_unmatched_route_not_found(
-            base_client.delete(f"/api/products/id/{product_id}")
-        )
+    with allure.step(f"Send {method} {path} with no Authorization header"):
+        _assert_unmatched_route_not_found(base_client.request(method, path, json=body))

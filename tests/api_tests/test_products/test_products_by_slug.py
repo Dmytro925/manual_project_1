@@ -1,6 +1,7 @@
 from typing import Any
 
 import allure
+import pytest
 from requests import Response
 
 from config.environments import get_standard_user
@@ -285,15 +286,22 @@ def test_unregistered_slug_returns_product_not_found(base_client: BaseClient):
         _assert_product_not_found(response)
 
 
+@pytest.mark.parametrize(
+    "variant",
+    ["uppercase", "capitalized", "hyphen-to-space", "leading-space"],
+    ids=["uppercase", "capitalized", "hyphen-to-space", "leading-space"],
+)
 @allure.id("PSLUG-004")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
 @allure.title(
-    "Slug lookup is exact — case and separator variants of a real slug are not found"
+    "Slug lookup is exact — case and separator variants of a real slug are not found "
+    "({variant})"
 )
 def test_slug_lookup_is_exact(
     base_client: BaseClient,
     known_active_product: dict[str, Any],
+    variant: str,
 ):
     """The slug lookup is byte-exact and case-sensitive. Every catalog slug is
     lowercase kebab-case ASCII, so presenting the same slug in uppercase,
@@ -309,33 +317,18 @@ def test_slug_lookup_is_exact(
     S is available (setup: GET /api/products).
     """
     slug = known_active_product["slug"]
-    uppercase = slug.upper()
-    capitalized = slug[:1].upper() + slug[1:]
-    spaced = slug.replace("-", "%20")
+    slugs = {
+        "uppercase": slug.upper(),
+        "capitalized": slug[:1].upper() + slug[1:],
+        "hyphen-to-space": slug.replace("-", "%20"),
+        "leading-space": f"%20{slug}",
+    }
+    requested = slugs[variant]
 
     with allure.step(
-        f"Send GET /api/products/{uppercase} (S in ALL UPPERCASE) with no "
-        "Authorization header"
+        f"Send GET /api/products/{requested} with no Authorization header"
     ):
-        _assert_product_not_found(base_client.get(f"/api/products/{uppercase}"))
-
-    with allure.step(
-        f"Send GET /api/products/{capitalized} (S with its first letter "
-        "capitalized) with no Authorization header"
-    ):
-        _assert_product_not_found(base_client.get(f"/api/products/{capitalized}"))
-
-    with allure.step(
-        f"Send GET /api/products/{spaced} (S with every hyphen replaced by %20) "
-        "with no Authorization header"
-    ):
-        _assert_product_not_found(base_client.get(f"/api/products/{spaced}"))
-
-    with allure.step(
-        f"Send GET /api/products/%20{slug} (one leading encoded space) with no "
-        "Authorization header"
-    ):
-        _assert_product_not_found(base_client.get(f"/api/products/%20{slug}"))
+        _assert_product_not_found(base_client.get(f"/api/products/{requested}"))
 
 
 @allure.id("PSLUG-005")
@@ -416,13 +409,19 @@ def test_product_detail_ignores_query_parameters(
         _assert_same_data(response, baseline)
 
 
+@pytest.mark.parametrize(
+    "variant",
+    ["trailing-slash", "extra-segment", "put", "post"],
+    ids=["trailing-slash", "extra-segment", "put", "post"],
+)
 @allure.id("PSLUG-007")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
-@allure.title("Only GET matches the product detail route")
+@allure.title("Only GET matches the product detail route ({variant})")
 def test_only_get_matches_product_detail_route(
     base_client: BaseClient,
     known_active_product: dict[str, Any],
+    variant: str,
 ):
     """The product path serves the detail record only under GET. The same product
     path with a trailing slash or an extra path segment, and the path with PUT or
@@ -439,20 +438,16 @@ def test_only_get_matches_product_detail_route(
     GET /api/products).
     """
     slug = known_active_product["slug"]
+    routes = {
+        "trailing-slash": ("GET", f"/api/products/{slug}/"),
+        "extra-segment": ("GET", f"/api/products/{slug}/extra"),
+        "put": ("PUT", f"/api/products/{slug}"),
+        "post": ("POST", f"/api/products/{slug}"),
+    }
+    method, path = routes[variant]
 
-    with allure.step(f"Send GET /api/products/{slug}/ (trailing slash)"):
-        _assert_route_not_found(base_client.get(f"/api/products/{slug}/"))
-
-    with allure.step(
-        f"Send GET /api/products/{slug}/extra (an extra path segment after the slug)"
-    ):
-        _assert_route_not_found(base_client.get(f"/api/products/{slug}/extra"))
-
-    with allure.step(f"Send PUT /api/products/{slug}"):
-        _assert_route_not_found(base_client.put(f"/api/products/{slug}"))
-
-    with allure.step(f"Send POST /api/products/{slug}"):
-        _assert_route_not_found(base_client.post(f"/api/products/{slug}"))
+    with allure.step(f"Send {method} {path}"):
+        _assert_route_not_found(base_client.request(method, path))
 
     with allure.step(
         f"(corroboration) Send PATCH /api/products/{slug} with "
