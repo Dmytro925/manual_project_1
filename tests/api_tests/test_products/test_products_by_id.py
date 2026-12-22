@@ -1,6 +1,7 @@
 from typing import Any
 
 import allure
+import pytest
 from requests import Response
 
 from config.environments import get_standard_user
@@ -314,13 +315,22 @@ def test_unregistered_id_returns_product_not_found(base_client: BaseClient):
         _assert_product_not_found(response)
 
 
+@pytest.mark.parametrize(
+    "variant",
+    ["abc", "null", "Infinity", "NaN", "%20%20", "0", "-1"],
+    ids=["abc", "null", "Infinity", "NaN", "whitespace-only", "0", "-1"],
+)
 @allure.id("PID-004")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
 @allure.title(
-    "Id values with no leading digit, zero, and negatives are rejected by id validation"
+    "Id values with no leading digit, zero, and negatives are rejected by id validation "
+    "({variant})"
 )
-def test_invalid_product_id_returns_validation_error(base_client: BaseClient):
+def test_invalid_product_id_returns_validation_error(
+    base_client: BaseClient,
+    variant: str,
+):
     """The by-id route validates the :id segment before lookup: a segment that
     starts with no digit at all (abc, null, Infinity, NaN, whitespace only), as
     well as the numeric values zero and negative integers, never reaches the
@@ -332,26 +342,8 @@ def test_invalid_product_id_returns_validation_error(base_client: BaseClient):
     Preconditions: None (public endpoint; every segment below names no product
     regardless).
     """
-    with allure.step("Send GET /api/products/id/abc"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/abc"))
-
-    with allure.step("Send GET /api/products/id/null"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/null"))
-
-    with allure.step("Send GET /api/products/id/Infinity"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/Infinity"))
-
-    with allure.step("Send GET /api/products/id/NaN"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/NaN"))
-
-    with allure.step("Send GET /api/products/id/%20%20 (whitespace-only segment)"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/%20%20"))
-
-    with allure.step("Send GET /api/products/id/0"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/0"))
-
-    with allure.step("Send GET /api/products/id/-1"):
-        _assert_invalid_product_id(base_client.get("/api/products/id/-1"))
+    with allure.step(f"Send GET /api/products/id/{variant}"):
+        _assert_invalid_product_id(base_client.get(f"/api/products/id/{variant}"))
 
 
 @allure.id("PID-005")
