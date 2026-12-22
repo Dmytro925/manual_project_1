@@ -518,10 +518,35 @@ def test_product_detail_by_id_ignores_query_parameters(
         _assert_same_data(response, baseline)
 
 
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "no-id",
+        "bare-trailing-slash",
+        "double-slash",
+        "id-trailing-slash",
+        "extra-segment",
+        "put",
+        "post",
+        "patch",
+        "delete",
+    ],
+    ids=[
+        "no-id",
+        "bare-trailing-slash",
+        "double-slash",
+        "id-trailing-slash",
+        "extra-segment",
+        "put",
+        "post",
+        "patch",
+        "delete",
+    ],
+)
 @allure.id("PID-008")
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
-@allure.title("Only GET /api/products/id/<id> matches the by-id route")
+@allure.title("Only GET /api/products/id/<id> matches the by-id route ({variant})")
 @allure.issue(
     "https://github.com/Dmytro925/manual_project_1/issues/58",
     "BUG #58: unmatched by-id routes return plain-text 404",
@@ -529,6 +554,7 @@ def test_product_detail_by_id_ignores_query_parameters(
 def test_only_get_matches_product_detail_by_id_route(
     base_client: BaseClient,
     known_active_product: dict[str, Any],
+    variant: str,
 ):
     """The by-id path serves the product only under GET with exactly the two path
     segments after /api: the path with no id (bare /api/products/id, with or
@@ -546,62 +572,18 @@ def test_only_get_matches_product_detail_by_id_route(
     GET /api/products).
     """
     product_id = known_active_product["id"]
+    routes: dict[str, tuple[str, str, dict[str, object] | None]] = {
+        "no-id": ("GET", "/api/products/id", None),
+        "bare-trailing-slash": ("GET", "/api/products/id/", None),
+        "double-slash": ("GET", f"/api/products/id//{product_id}", None),
+        "id-trailing-slash": ("GET", f"/api/products/id/{product_id}/", None),
+        "extra-segment": ("GET", f"/api/products/id/{product_id}/extra", None),
+        "put": ("PUT", f"/api/products/id/{product_id}", {}),
+        "post": ("POST", "/api/products/id", None),
+        "patch": ("PATCH", f"/api/products/id/{product_id}", {"isActive": False}),
+        "delete": ("DELETE", f"/api/products/id/{product_id}", None),
+    }
+    method, path, body = routes[variant]
 
-    with allure.step("Send GET /api/products/id (no id segment)"):
-        _assert_unmatched_route_not_found(base_client.get("/api/products/id"))
-
-    with allure.step("Send GET /api/products/id/ (bare path with trailing slash)"):
-        _assert_unmatched_route_not_found(base_client.get("/api/products/id/"))
-
-    with allure.step(
-        f"Send GET /api/products/id//{product_id} (double slash before the id)"
-    ):
-        _assert_unmatched_route_not_found(
-            base_client.get(f"/api/products/id//{product_id}")
-        )
-
-    with allure.step(
-        f"Send GET /api/products/id/{product_id}/ (trailing slash after the id)"
-    ):
-        _assert_unmatched_route_not_found(
-            base_client.get(f"/api/products/id/{product_id}/")
-        )
-
-    with allure.step(
-        f"Send GET /api/products/id/{product_id}/extra (an extra path segment "
-        "after the id)"
-    ):
-        _assert_unmatched_route_not_found(
-            base_client.get(f"/api/products/id/{product_id}/extra")
-        )
-
-    with allure.step(
-        f"Send PUT /api/products/id/{product_id} with an empty JSON body and no "
-        "Authorization header"
-    ):
-        _assert_unmatched_route_not_found(
-            base_client.put(f"/api/products/id/{product_id}", json={})
-        )
-
-    with allure.step(
-        "Send POST /api/products/id with an empty body and no Authorization header"
-    ):
-        _assert_unmatched_route_not_found(base_client.post("/api/products/id"))
-
-    with allure.step(
-        f"Send PATCH /api/products/id/{product_id} with "
-        '{"isActive": false} and no Authorization header'
-    ):
-        _assert_unmatched_route_not_found(
-            base_client.patch(
-                f"/api/products/id/{product_id}",
-                json={"isActive": False},
-            )
-        )
-
-    with allure.step(
-        f"Send DELETE /api/products/id/{product_id} with no Authorization header"
-    ):
-        _assert_unmatched_route_not_found(
-            base_client.delete(f"/api/products/id/{product_id}")
-        )
+    with allure.step(f"Send {method} {path} with no Authorization header"):
+        _assert_unmatched_route_not_found(base_client.request(method, path, json=body))
