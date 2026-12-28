@@ -195,10 +195,14 @@ def test_login_with_missing_or_empty_fields_fails_validation(
         assert response.status_code == 400
         body = response.json()
         assert body["success"] is False
-        assert body["error"]["name"] == "ZodError"
-        issues = body["error"]["issues"]
-        assert {issue["path"][0] for issue in issues} == set(invalid_fields)
-        assert all(issue["message"] for issue in issues)
+        assert body["error"]["code"] == "VALIDATION_ERROR"
+        assert body["error"]["message"] == "Validation failed"
+        details = body["error"]["details"]
+        assert set(details) == set(invalid_fields)
+        assert all(
+            isinstance(messages, list) and messages and all(messages)
+            for messages in details.values()
+        )
         assert "data" not in body
 
 
