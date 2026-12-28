@@ -298,7 +298,6 @@ def test_catalog_excludes_inactive_products(
 @pytest.mark.parametrize(
     "variant",
     ["trailing-slash", "put", "delete"],
-    ids=["trailing-slash", "put", "delete"],
 )
 @allure.id("PROD-005")
 @allure.feature("Products")

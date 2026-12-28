@@ -318,7 +318,6 @@ def test_unregistered_id_returns_product_not_found(base_client: BaseClient):
 @pytest.mark.parametrize(
     "variant",
     ["abc", "null", "Infinity", "NaN", "%20%20", "0", "-1"],
-    ids=["abc", "null", "Infinity", "NaN", "whitespace-only", "0", "-1"],
 )
 @allure.id("PID-004")
 @allure.feature("Products")
@@ -349,14 +348,6 @@ def test_invalid_product_id_returns_validation_error(
 @pytest.mark.parametrize(
     "variant",
     [
-        "letter-suffix",
-        "decimal-fraction",
-        "leading-zero",
-        "leading-plus",
-        "trailing-space",
-        "leading-space",
-    ],
-    ids=[
         "letter-suffix",
         "decimal-fraction",
         "leading-zero",
@@ -531,17 +522,6 @@ def test_product_detail_by_id_ignores_query_parameters(
         "patch",
         "delete",
     ],
-    ids=[
-        "no-id",
-        "bare-trailing-slash",
-        "double-slash",
-        "id-trailing-slash",
-        "extra-segment",
-        "put",
-        "post",
-        "patch",
-        "delete",
-    ],
 )
 @allure.id("PID-008")
 @allure.feature("Products")
@@ -572,7 +552,7 @@ def test_only_get_matches_product_detail_by_id_route(
     GET /api/products).
     """
     product_id = known_active_product["id"]
-    routes: dict[str, tuple[str, str, dict[str, object] | None]] = {
+    routes = {
         "no-id": ("GET", "/api/products/id", None),
         "bare-trailing-slash": ("GET", "/api/products/id/", None),
         "double-slash": ("GET", f"/api/products/id//{product_id}", None),
@@ -583,7 +563,13 @@ def test_only_get_matches_product_detail_by_id_route(
         "patch": ("PATCH", f"/api/products/id/{product_id}", {"isActive": False}),
         "delete": ("DELETE", f"/api/products/id/{product_id}", None),
     }
+    step_details = {
+        "put": "with an empty JSON body and no Authorization header",
+        "post": "with an empty body and no Authorization header",
+        "patch": 'with {"isActive": false} and no Authorization header',
+    }
     method, path, body = routes[variant]
+    detail = step_details.get(variant, "with no Authorization header")
 
-    with allure.step(f"Send {method} {path} with no Authorization header"):
+    with allure.step(f"Send {method} {path} {detail}"):
         _assert_unmatched_route_not_found(base_client.request(method, path, json=body))

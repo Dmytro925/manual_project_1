@@ -289,7 +289,6 @@ def test_unregistered_slug_returns_product_not_found(base_client: BaseClient):
 @pytest.mark.parametrize(
     "variant",
     ["uppercase", "capitalized", "hyphen-to-space", "leading-space"],
-    ids=["uppercase", "capitalized", "hyphen-to-space", "leading-space"],
 )
 @allure.id("PSLUG-004")
 @allure.feature("Products")
@@ -412,7 +411,6 @@ def test_product_detail_ignores_query_parameters(
 @pytest.mark.parametrize(
     "variant",
     ["trailing-slash", "extra-segment", "put", "post"],
-    ids=["trailing-slash", "extra-segment", "put", "post"],
 )
 @allure.id("PSLUG-007")
 @allure.feature("Products")
