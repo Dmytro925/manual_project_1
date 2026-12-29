@@ -1,0 +1,15 @@
+2026-12-29 19:23:20 [    INFO]: POST https://e-shop.dev.aqa-lab.space/api/auth/login -> 200 (base_client.py:20)
+2026-12-29 19:23:20 [    INFO]: Response body:
+{"success": true, "data": {"accessToken": "****", "refreshToken": "****", "user": {"id": 3, "username": "admin_user", "userType": "admin"}}} (base_client.py:26)
+2026-12-29 19:23:20 [    INFO]: POST https://e-shop.dev.aqa-lab.space/api/products -> 201 (base_client.py:20)
+2026-12-29 19:23:20 [    INFO]: Response body:
+{"success": true, "data": {"id": 230, "slug": "disposable-product-e2c82427df384baabedfcd9e97711cba"}} (base_client.py:26)
+2026-12-29 19:23:20 [    INFO]: PATCH https://e-shop.dev.aqa-lab.space/api/products/230 -> 200 (base_client.py:20)
+2026-12-29 19:23:20 [    INFO]: Response body:
+{"success": true, "data": {"id": 230, "updated": true}} (base_client.py:26)
+2026-12-29 19:23:20 [    INFO]: GET https://e-shop.dev.aqa-lab.space/api/products/id/230 -> 404 (base_client.py:20)
+2026-12-29 19:23:20 [    INFO]: Response body:
+{"success": false, "error": {"code": "NOT_FOUND", "message": "Product not found"}} (base_client.py:26)
+2026-12-29 19:23:20 [    INFO]: POST https://e-shop.dev.aqa-lab.space/api/admin/products/bulk-delete -> 200 (base_client.py:20)
+2026-12-29 19:23:20 [    INFO]: Response body:
+{"success": true, "data": {"requested": 1, "deleted": 1, "deactivated": 0, "notFound": 0, "hasMore": false}} (base_client.py:26)

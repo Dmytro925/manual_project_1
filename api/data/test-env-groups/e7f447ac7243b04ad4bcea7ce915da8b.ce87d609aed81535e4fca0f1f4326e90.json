@@ -1,0 +1,1 @@
+{"id":"e7f447ac7243b04ad4bcea7ce915da8b.ce87d609aed81535e4fca0f1f4326e90","fullName":"tests.api_tests.test_products.test_products_by_slug#test_only_get_matches_product_detail_route","name":"Only GET matches the product detail route (extra-segment)","status":"passed","testResultsByEnv":{"default":"c2b15a90009d25dd9055bcccb3ad898c"}}

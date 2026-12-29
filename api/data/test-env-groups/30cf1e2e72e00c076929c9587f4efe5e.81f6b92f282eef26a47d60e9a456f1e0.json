@@ -1,0 +1,1 @@
+{"id":"30cf1e2e72e00c076929c9587f4efe5e.81f6b92f282eef26a47d60e9a456f1e0","fullName":"tests.api_tests.test_products.test_products_by_id#test_only_get_matches_product_detail_by_id_route","name":"Only GET /api/products/id/<id> matches the by-id route (delete)","status":"passed","testResultsByEnv":{"default":"3807d9e39b41c2f90f297f927ea9442b"}}

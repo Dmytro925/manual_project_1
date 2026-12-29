@@ -1,0 +1,1 @@
+{"id":"f9432164abd18eb98037d7508b228b5a.cb5e63cb46f6ee41069e121a2fd3e157","fullName":"tests.api_tests.test_products.test_products#test_requests_which_never_return_the_catalog","name":"Requests that do not match GET /api/products never return the catalog (put)","status":"passed","testResultsByEnv":{"default":"e8abc7ecf97caf7fdb8a0f4e4c1fb67c"}}

@@ -1,0 +1,1 @@
+{"id":"157e9ca891a76939a546e0c531cd5fbb.d41d8cd98f00b204e9800998ecf8427e","fullName":"tests.api_tests.test_products.test_products_by_id#test_active_product_by_id_returns_complete_record","name":"Fetching an active product by id returns its complete product record","status":"passed","testResultsByEnv":{"default":"96095e717bccc1b01c74834c9f7dd38b"}}

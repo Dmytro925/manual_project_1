@@ -1,0 +1,1 @@
+{"id":"e7f447ac7243b04ad4bcea7ce915da8b.ae1bbd4e55c2f2ab077665b018d82581","fullName":"tests.api_tests.test_products.test_products_by_slug#test_only_get_matches_product_detail_route","name":"Only GET matches the product detail route (trailing-slash)","status":"passed","testResultsByEnv":{"default":"35dd48eab7d7891f6d5472b6ef6169b5"}}

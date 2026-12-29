@@ -1,0 +1,3 @@
+2026-12-29 19:23:15 [    INFO]: GET https://e-shop.dev.aqa-lab.space/api/products/id/0 -> 400 (base_client.py:20)
+2026-12-29 19:23:15 [    INFO]: Response body:
+{"success": false, "error": {"code": "VALIDATION_ERROR", "message": "Invalid product ID"}} (base_client.py:26)

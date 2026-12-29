@@ -1,0 +1,6 @@
+2026-12-29 19:23:10 [    INFO]: GET https://e-shop.dev.aqa-lab.space/api/products/ -> 404 (base_client.py:20)
+2026-12-29 19:23:10 [    INFO]: Response body:
+{"success": false, "error": {"code": "NOT_FOUND", "message": "Endpoint not found"}} (base_client.py:26)
+2026-12-29 19:23:10 [    INFO]: POST https://e-shop.dev.aqa-lab.space/api/products -> 401 (base_client.py:20)
+2026-12-29 19:23:10 [    INFO]: Response body:
+{"success": false, "error": {"code": "UNAUTHORIZED", "message": "Missing authentication"}} (base_client.py:26)
