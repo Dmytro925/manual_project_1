@@ -92,13 +92,27 @@ def _assert_catalog_matches_baseline(response: Response, baseline_total: int) ->
 
 
 def _assert_route_not_found(response: Response) -> None:
-    """Assert that an unmatched route returns the router's plain-text 404."""
+    """Assert the JSON not-found envelope for an unmatched product route."""
     _assert_status(response, 404)
     content_type = response.headers["Content-Type"]
-    assert content_type.startswith("text/plain"), (
+    assert content_type.startswith("application/json"), (
         f"{_request_label(response)} returned Content-Type {content_type!r}"
     )
-    assert response.text == "404 Not Found"
+
+    payload = response.json()
+    assert payload["success"] is False, (
+        f"{_request_label(response)} returned success = {payload['success']!r}"
+    )
+    assert payload["error"]["code"] == "NOT_FOUND", (
+        f"{_request_label(response)} returned error.code = {payload['error']['code']!r}"
+    )
+    message = payload["error"]["message"]
+    assert isinstance(message, str) and message, (
+        f"{_request_label(response)} returned error.message = {message!r}"
+    )
+    assert "data" not in payload, (
+        f"{_request_label(response)} returned a catalog for an unmatched route"
+    )
 
 
 @allure.id("PROD-001")
@@ -311,9 +325,9 @@ def test_requests_which_never_return_the_catalog(
 ):
     """Only the exact GET /api/products request serves the catalog. The same
     path with a trailing slash, and the path with PUT or DELETE, are answered by
-    the router with HTTP 404 and a plain-text 404 Not Found body — not the JSON
-    error envelope documented for resource lookups — and never return a data
-    array. (POST /api/products is the separate admin product-create route:
+    the router with HTTP 404 and the documented JSON error envelope
+    (success = false, error.code = "NOT_FOUND", a non-empty error.message, no
+    data key) and never return a data array. (POST /api/products is the separate admin product-create route:
     unauthenticated it answers 401 with error.code = "UNAUTHORIZED" and
     error.message = "Missing authentication", so it is listed only for contrast,
     not asserted as a 404.)
