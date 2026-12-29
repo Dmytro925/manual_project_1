@@ -37,11 +37,13 @@ Transformation classes approved in earlier sets (LOGIN, OSTAT, CHK):
 
 | md recorded reality | TTGO asserts |
 | --- | --- |
-| schema errors answer `ZodError` + `error.issues[]` (login, admin status, checkout) | FR-ERR-001 shape: 400, `error.code = "VALIDATION_ERROR"`, `error.message = "Validation failed"`, non-empty `error.details.<field>` entry per offending field |
+| schema errors answer `ZodError` + `error.issues[]` (admin status, checkout) | FR-ERR-001 shape: 400, `error.code = "VALIDATION_ERROR"`, `error.message = "Validation failed"`, non-empty `error.details.<field>` entry per offending field |
 | login returns no `refreshToken` | `data.refreshToken` is a non-empty string |
 | locked account still authenticates on some path (e.g. checkout via Basic) | the request is refused with HTTP 403 |
 | declined test card accepted; past `expiryDate` accepted | refused — approved level: HTTP 4xx, `success = false`, no `data`, no order (exact code undocumented — settle with the user per case) |
 | non-admin Bearer denial answers 401 `UNAUTHORIZED` / "Invalid token" | 403 `FORBIDDEN`, `error.message = "Admin access required"` |
+
+Login is this schema-error class's resolved case: upstream [basterboy/ecommerce#3](https://github.com/basterboy/ecommerce/issues/3) (closed 2026-12-21) realigned `POST /api/auth/login` to the FR-ERR-001 envelope, so login validation cases now assert a verified actual that already matches the documented contract — do not apply this transformation to them (see [#65](https://github.com/Dmytro925/manual_project_1/issues/65)). Login's `refreshToken` row above stays: that is a separate, still-open deviation.
 
 Reality-OK classes keep the verified actual result: `userType = "standard"`; `"Cart is empty"`; advisory order-lifecycle transitions (any enum value accepted); signup rejecting reserved email domains; missing `X-Session-ID` surfacing as `CART_EMPTY`; `HTTP_ERROR` / `"Malformed JSON in request body"`.
 
