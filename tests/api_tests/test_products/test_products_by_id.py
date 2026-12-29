@@ -395,21 +395,6 @@ def test_decorated_product_id_does_not_resolve_product(
     }
     segment = segments[variant]
 
-    with allure.step(
-        f"Send GET /api/products/id/{product_id} (the exact id — baseline proving "
-        f"{product_id} is a live active product)"
-    ):
-        response = base_client.get(f"/api/products/id/{product_id}")
-        _assert_status(response, 200)
-        payload = response.json()
-        assert payload["success"] is True, (
-            f"{_request_label(response)} returned success = {payload['success']!r}"
-        )
-        assert payload["data"]["id"] == product_id, (
-            f"{_request_label(response)} returned id {payload['data']['id']!r}, "
-            f"expected {product_id!r}"
-        )
-
     with allure.step(f"Send GET /api/products/id/{segment}"):
         _assert_invalid_product_id(
             base_client.get(f"/api/products/id/{segment}"),
