@@ -18,15 +18,10 @@ def _jwt_claims(token: str) -> dict[str, Any]:
     return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
 
 
-@pytest.mark.skip(reason="BUG #50: login response omits refreshToken in the body")
 @allure.id("LOGIN-001")
 @allure.feature("Auth")
 @allure.severity(allure.severity_level.CRITICAL)
 @allure.title("Successful login with valid standard user credentials")
-@allure.issue(
-    "https://github.com/Dmytro925/manual_project_1/issues/50",
-    "BUG #50: login response omits refreshToken in the body",
-)
 def test_standard_user_login_succeeds(base_client: BaseClient):
     """The pre-seeded standard customer account authenticates with its correct
     username and password.

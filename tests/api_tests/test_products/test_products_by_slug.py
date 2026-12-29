@@ -98,14 +98,23 @@ def _assert_product_not_found(response: Response) -> None:
 
 
 def _assert_route_not_found(response: Response) -> None:
-    """Assert the router's plain-text 404 for an unmatched product route."""
+    """Assert the JSON not-found envelope for an unmatched product route."""
     _assert_status(response, 404)
-    content_type = response.headers["Content-Type"]
-    assert content_type.startswith("text/plain"), (
-        f"{_request_label(response)} returned Content-Type {content_type!r}"
+    _assert_json_content_type(response)
+
+    payload = response.json()
+    assert payload["success"] is False, (
+        f"{_request_label(response)} returned success = {payload['success']!r}"
     )
-    assert response.text == "404 Not Found", (
-        f"{_request_label(response)} returned body {response.text!r}"
+    assert payload["error"]["code"] == "NOT_FOUND", (
+        f"{_request_label(response)} returned error.code = {payload['error']['code']!r}"
+    )
+    message = payload["error"]["message"]
+    assert isinstance(message, str) and message, (
+        f"{_request_label(response)} returned error.message = {message!r}"
+    )
+    assert "data" not in payload, (
+        f"{_request_label(response)} returned a product record for an unmatched route"
     )
 
 
@@ -423,8 +432,9 @@ def test_only_get_matches_product_detail_route(
 ):
     """The product path serves the detail record only under GET. The same product
     path with a trailing slash or an extra path segment, and the path with PUT or
-    POST, are answered by the router with HTTP 404 and a plain-text 404 Not Found
-    body — not a JSON error envelope — and never return product data. PATCH and
+    POST, are answered by the router with HTTP 404 and the documented JSON error
+    envelope (success = false, error.code = "NOT_FOUND", a non-empty
+    error.message, no data key) and never return product data. PATCH and
     DELETE on the same path are claimed by the admin product-update and admin
     soft-delete routes (/api/products/:id), so unauthenticated they answer 401
     with the missing-authentication error rather than not-found — listed as
