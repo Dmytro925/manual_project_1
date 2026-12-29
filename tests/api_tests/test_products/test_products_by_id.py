@@ -363,10 +363,6 @@ def test_invalid_product_id_returns_validation_error(
     "Id segments with junk suffixes, decimals, or sign decoration are refused, not "
     "resolved to the product ({variant})"
 )
-@allure.issue(
-    "https://github.com/Dmytro925/manual_project_1/issues/57",
-    "BUG #57: by-id detail accepts decorated id segments",
-)
 def test_decorated_product_id_does_not_resolve_product(
     base_client: BaseClient,
     known_active_product: dict[str, Any],
@@ -512,10 +508,6 @@ def test_product_detail_by_id_ignores_query_parameters(
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
 @allure.title("Only GET /api/products/id/<id> matches the by-id route ({variant})")
-@allure.issue(
-    "https://github.com/Dmytro925/manual_project_1/issues/58",
-    "BUG #58: unmatched by-id routes return plain-text 404",
-)
 def test_only_get_matches_product_detail_by_id_route(
     base_client: BaseClient,
     known_active_product: dict[str, Any],
