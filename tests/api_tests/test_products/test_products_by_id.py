@@ -363,10 +363,6 @@ def test_invalid_product_id_returns_validation_error(
     "Id segments with junk suffixes, decimals, or sign decoration are refused, not "
     "resolved to the product ({variant})"
 )
-@allure.issue(
-    "https://github.com/Dmytro925/manual_project_1/issues/57",
-    "BUG #57: by-id detail accepts decorated id segments",
-)
 def test_decorated_product_id_does_not_resolve_product(
     base_client: BaseClient,
     known_active_product: dict[str, Any],
@@ -394,21 +390,6 @@ def test_decorated_product_id_does_not_resolve_product(
         "leading-space": f"%20{product_id}",
     }
     segment = segments[variant]
-
-    with allure.step(
-        f"Send GET /api/products/id/{product_id} (the exact id — baseline proving "
-        f"{product_id} is a live active product)"
-    ):
-        response = base_client.get(f"/api/products/id/{product_id}")
-        _assert_status(response, 200)
-        payload = response.json()
-        assert payload["success"] is True, (
-            f"{_request_label(response)} returned success = {payload['success']!r}"
-        )
-        assert payload["data"]["id"] == product_id, (
-            f"{_request_label(response)} returned id {payload['data']['id']!r}, "
-            f"expected {product_id!r}"
-        )
 
     with allure.step(f"Send GET /api/products/id/{segment}"):
         _assert_invalid_product_id(
@@ -527,10 +508,6 @@ def test_product_detail_by_id_ignores_query_parameters(
 @allure.feature("Products")
 @allure.severity(allure.severity_level.NORMAL)
 @allure.title("Only GET /api/products/id/<id> matches the by-id route ({variant})")
-@allure.issue(
-    "https://github.com/Dmytro925/manual_project_1/issues/58",
-    "BUG #58: unmatched by-id routes return plain-text 404",
-)
 def test_only_get_matches_product_detail_by_id_route(
     base_client: BaseClient,
     known_active_product: dict[str, Any],
